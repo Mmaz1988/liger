@@ -76,6 +76,15 @@ class RuleBranchSolutionsTest {
     }
 
     @Test
+    void aSentenceWithNoParseIsAFailure() throws IOException {
+        LigerController.SentenceAnnotation annotated = new LigerController()
+                .annotateSentence(null, "xyzzy qwerty", DISTINCT, LigerController.SentenceParser.supplying(List.of()));
+
+        assertTrue(annotated.solutions().isEmpty());
+        assertTrue(annotated.failure() != null && annotated.failure().contains("No parse"), annotated.failure());
+    }
+
+    @Test
     void everyBranchIsASolutionWithItsOwnKeyAndConstructors() throws IOException {
         List<LigerSolutionAnnotation> solutions = new LigerController()
                 .annotateSentence(null, "A dog barked.", DISTINCT, parser()).solutions();

@@ -212,7 +212,8 @@ public class LigerController {
             return new SentenceAnnotation(List.of(), new LinkedHashSet<>(), 0, e.getMessage());
         }
         if (fsList == null || fsList.isEmpty()) {
-            return new SentenceAnnotation(List.of(), new LinkedHashSet<>(), 0, null);
+            return new SentenceAnnotation(List.of(), new LinkedHashSet<>(), 0,
+                    "No parse was found for " + quoted(sentence) + ".");
         }
 
         // Constructed per sentence, WITH that sentence's structures -- the batch endpoint

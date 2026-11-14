@@ -254,7 +254,7 @@ public class XLEoperator extends SyntaxOperator {
         }
     }
 
-    private List<LinguisticStructure> readStructures(File fsFile) {
+    List<LinguisticStructure> readStructures(File fsFile) {
         List<LinguisticStructure> out = new ArrayList<>();
 
         if (fsFile.isDirectory()) {
@@ -289,7 +289,14 @@ public class XLEoperator extends SyntaxOperator {
             for (File file : files) {
                 LinkedHashMap<String, LinguisticStructure> fsRef = fs2Java(file.getPath());
                 for (String key : fsRef.keySet()) {
-                    out.add(fsRef.get(key));
+                    LinguisticStructure structure = fsRef.get(key);
+                    // XLE writes a file even when it finds no parse ("0 solutions"): an empty
+                    // f-structure, which is no analysis of the sentence.
+                    if (structure.constraints == null || structure.constraints.isEmpty()) {
+                        LOGGER.info("XLE found no parse of '" + structure.text + "' (" + file.getName() + ")");
+                        continue;
+                    }
+                    out.add(structure);
                 }
             }
             return out;
