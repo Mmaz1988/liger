@@ -36,7 +36,6 @@ public abstract class QueryExpression {
     private HashMap<Solution,HashMap<String, HashMap<String,HashMap<Integer,GraphConstraint>>>> solution = new LinkedHashMap<>();
 
 
-
     private List<HashMap<Solution,HashMap<String, HashMap<String,HashMap<Integer,GraphConstraint>>>>> conjoinedSolutions = new ArrayList<>();
 
     public QueryExpression()
@@ -47,31 +46,6 @@ public abstract class QueryExpression {
         setQuery(query);
         setFsIndices(fsIndices);
         setParser(parser);
-    }
-
-
-    public HashMap<Integer,GraphConstraint> calculateInsideOutIndices(HashMap<Integer,GraphConstraint> in, HashMap<Integer,GraphConstraint> fsIndices)
-    {
-        Set<String> fsNodes = new LinkedHashSet<>();
-        HashMap<Integer,GraphConstraint> out = new LinkedHashMap<>();
-
-        for (Integer key : in.keySet())
-        {
-            fsNodes.add(fsIndices.get(key).getFsNode());
-        }
-
-        for (String key : fsNodes)
-        {
-            for (Integer key2 : fsIndices.keySet())
-            {
-                if (key.equals(String.valueOf(fsIndices.get(key2).getFsValue()))) {
-                    out.put(key2, fsIndices.get(key2));
-                }
-            }
-        }
-
-
-        return out;
     }
 
 
@@ -146,14 +120,6 @@ public abstract class QueryExpression {
         }
 
         return out2;
-    }
-
-    public HashMap<Solution, HashMap<String, HashMap<String, HashMap<Integer, GraphConstraint>>>>
-    mergeSolutions(HashMap<Solution, HashMap<String, HashMap<String, HashMap<Integer, GraphConstraint>>>> solution)
-    {
-        HashMap<Solution, HashMap<String, HashMap<String, HashMap<Integer, GraphConstraint>>>> merged = new LinkedHashMap<>();
-
-        return null;
     }
 
     public List<HashMap<Solution, HashMap<String, HashMap<String, HashMap<Integer, GraphConstraint>>>>> getConjoinedSolutions() {

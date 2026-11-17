@@ -1378,90 +1378,6 @@ public class LigerController {
         return structure;
     }
 
-    private List<LigerGraphComponent> buildUploadedGraphElements(LinguisticStructure fs) {
-        LinkedHashMap<String, LigerGraphComponent> nodes = new LinkedHashMap<>();
-        List<LigerGraphComponent> edges = new ArrayList<>();
-        Map<String, String> projectionByNode = new LinkedHashMap<>();
-        Map<String, String> nodeTypeByNode = new LinkedHashMap<>();
-        Map<String, LinkedHashMap<String, String>> avpByNode = new LinkedHashMap<>();
-        Set<String> allNodeIds = new LinkedHashSet<>();
-
-        List<GraphConstraint> allConstraints = new ArrayList<>();
-        allConstraints.addAll(fs.constraints);
-        allConstraints.addAll(fs.annotation);
-
-        for (GraphConstraint constraint : allConstraints) {
-            String sourceNode = constraint.getFsNode();
-            String sourceProjection = constraint.getProj();
-            if (sourceNode != null && !sourceNode.isBlank()) {
-                projectionByNode.putIfAbsent(sourceNode, sourceProjection);
-                allNodeIds.add(sourceNode);
-            }
-
-            if ("NODE_TYPE".equals(constraint.getRelationLabel())) {
-                nodeTypeByNode.put(sourceNode, String.valueOf(constraint.getFsValue()));
-                continue;
-            }
-
-            String relationLabel = constraint.getRelationLabel();
-            String relationValue = String.valueOf(constraint.getFsValue());
-
-            if (NODE_ID_POLICY.isNodeReference(String.valueOf(constraint.getFsValue()))) {
-                String targetRaw = relationValue;
-                String targetProjection = projectionByNode.get(targetRaw);
-
-                allNodeIds.add(targetRaw);
-                nodes.putIfAbsent(sourceNode, createNode(sourceNode, sourceProjection, nodeTypeByNode.get(sourceNode), avpByNode.get(sourceNode)));
-                nodes.putIfAbsent(targetRaw, createNode(targetRaw, targetProjection, nodeTypeByNode.get(targetRaw), avpByNode.get(targetRaw)));
-
-                edges.add(new LigerWebEdge(
-                        "edge-" + edges.size(),
-                        sourceNode,
-                        targetRaw,
-                        relationLabel,
-                        "edge"
-                ));
-            } else {
-                avpByNode.computeIfAbsent(sourceNode, k -> new LinkedHashMap<>())
-                        .put(relationLabel, relationValue);
-                nodes.putIfAbsent(sourceNode, createNode(sourceNode, sourceProjection, nodeTypeByNode.get(sourceNode), avpByNode.get(sourceNode)));
-            }
-        }
-
-        for (String nodeId : allNodeIds) {
-            String projection = projectionByNode.get(nodeId);
-            nodes.put(nodeId, createNode(nodeId, projection, nodeTypeByNode.get(nodeId), avpByNode.get(nodeId)));
-        }
-
-        List<LigerGraphComponent> graphElements = new ArrayList<>();
-        graphElements.addAll(nodes.values());
-        graphElements.addAll(edges);
-        return graphElements;
-    }
-
-    private LigerWebNode createNode(String nodeId, String projection, String nodeType, Map<String, String> avp) {
-        String resolvedNodeType = nodeType;
-        String label = resolveNodeLabel(nodeId, nodeType, avp);
-        if (avp != null && !avp.isEmpty()) {
-            return new LigerWebNode(nodeId, resolvedNodeType, label, new HashMap<>(avp));
-        }
-        return new LigerWebNode(nodeId, resolvedNodeType, label);
-    }
-
-    private String resolveNodeLabel(String nodeId, String nodeType, Map<String, String> avp) {
-        if (nodeType != null) {
-            if (nodeType.equals("input") || nodeType.equals("cnode") || nodeType.equals("gnode") || nodeType.equals("annotation") || nodeType.equals("rule")) {
-                if (avp != null) {
-                    String name = avp.get("NAME");
-                    if (name != null && !name.isBlank()) {
-                        return name;
-                    }
-                }
-            }
-        }
-        return nodeId;
-    }
-
 
     /************************************************************************
      Methods for batch processing
@@ -1656,9 +1572,6 @@ public class LigerController {
         XLEoperator parser = new XLEoperator(new VariableHandler(), starter.operatingSystem);
 
 
-
-
-
         StringBuilder reportBuilder = new StringBuilder();
 
         HashMap<String,LigerRuleAnnotation> output = new HashMap<>();
@@ -1850,7 +1763,6 @@ public class LigerController {
 
         return ft;
     }
-
 
 
     @CrossOrigin

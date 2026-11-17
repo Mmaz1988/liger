@@ -546,11 +546,6 @@ public class UncertaintyExpression extends QueryExpression {
         return atom.labels.size() == 1 && atom.labels.contains("");
     }
 
-    private boolean matchesLabel(PathAtom atom, GraphConstraint current) {
-        return atom.labels.contains(current.getRelationLabel())
-                || atom.labels.contains("%")
-                || (atom.labels.contains("GF") && gf.contains(current.getRelationLabel()));
-    }
 
     private boolean matchesConstraintAtNode(String nodeRef,
                                             OffPathConstraint constraint,
@@ -914,10 +909,6 @@ public class UncertaintyExpression extends QueryExpression {
         return searchInsideOutUncertainty(parsePathQuery(searchQuery), in);
     }
 
-    private boolean allowsZeroLength(String searchQuery) {
-        List<PathAtom> atoms = parsePathQuery(searchQuery);
-        return !atoms.isEmpty() && atoms.stream().allMatch(atom -> atom.quantifier == Quantifier.ZERO_OR_MORE);
-    }
 
     private HashMap<Integer, GraphConstraint> searchInsideOutUncertainty(List<PathAtom> search, HashMap<Integer, GraphConstraint> in) {
         prepareTraversalGraph(search);

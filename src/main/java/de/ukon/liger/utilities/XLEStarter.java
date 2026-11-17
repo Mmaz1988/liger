@@ -233,34 +233,6 @@ public class XLEStarter {
     }
 
 
-    public List<String> listGrammars() {
-        List<String> grammarPaths = new ArrayList<>();
-        //check ./grammars
-        File f = new File(Paths.get(PathVariables.workingDirectory, "../grammars").toString());
-        LOGGER.info("Current working directory: " + Paths.get(PathVariables.workingDirectory, "../").toString());
-        LOGGER.info("Listing grammars in " + Paths.get(PathVariables.workingDirectory, "../grammars").toString());
-        try {
-            //add all paths ending with .lfg or .glue relative to working directory (.)
-            for (File file : f.listFiles()) {
-                if (file.getName().endsWith(".lfg") || file.getName().endsWith(".glue")) {
-                    grammarPaths.add(file.getCanonicalPath());
-                }
-                //also check subdirectories
-                if (file.isDirectory()) {
-                    for (File subFile : file.listFiles()) {
-                        if (subFile.getName().endsWith(".lfg") || subFile.getName().endsWith(".glue")) {
-                            grammarPaths.add(subFile.getCanonicalPath());
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            LOGGER.error("Failed to list grammars");
-        }
-
-        return grammarPaths;
-    }
-
     /**
      * Points xle_paths.txt at a different grammar.
      *

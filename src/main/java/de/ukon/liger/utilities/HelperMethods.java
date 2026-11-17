@@ -239,14 +239,6 @@ public class HelperMethods {
         return idPattern.matcher(query).matches();
     }
 
-    public static String extractIdVariable(String query) {
-        Matcher matcher = idPattern.matcher(query);
-        if (!matcher.matches()) {
-            throw new IllegalArgumentException("Invalid id() expression: " + query);
-        }
-        return matcher.group(1);
-    }
-
 
     public static boolean isInteger(String s) {
         try {
@@ -287,23 +279,6 @@ public class HelperMethods {
         return wslPath;
     }
 
-
-    public static String unwrapMCs(String mcs) {
-
-
-    int eindex = mcs.lastIndexOf("\n");
-    if(eindex >-1)
-    {
-        mcs = mcs.substring(0, eindex);
-    }
-    //Remove first line from ligerMCs1
-    int lindex = mcs.indexOf("\n");
-    if(lindex >-1)
-    {
-        mcs = mcs.substring(lindex + 1);
-    }
-    return mcs;
-}
 
     public static String computeSHA256(File file) throws IOException, NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");

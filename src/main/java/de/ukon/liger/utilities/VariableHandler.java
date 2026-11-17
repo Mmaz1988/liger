@@ -53,8 +53,6 @@ Possibly add more types, e.g. SemVarE, SemVarT etc.
 
 
 
-    private Integer ev_node;
-
     private HashMap<Integer,String> assignment = new HashMap<>();
 
     private HashMap<variableType,List<String>> usedVariables = usedVars();
@@ -66,10 +64,6 @@ Possibly add more types, e.g. SemVarE, SemVarT etc.
 
     public VariableHandler()
     {
-        if (ev_node == null)
-        {
-            ev_node = 1000;
-        }
     }
 
 
@@ -85,7 +79,6 @@ Possibly add more types, e.g. SemVarE, SemVarT etc.
 
         usedVars.put(variableType.LOCAL_NAME,
                 new ArrayList<>());
-
 
 
         return usedVars;
@@ -105,20 +98,9 @@ Possibly add more types, e.g. SemVarE, SemVarT etc.
                 new ArrayList<String>(Arrays.asList("a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z")));
 
 
-
-
         return reservedVars;
     }
 
-
-    public Integer returnEvNode()
-    {
-        Integer re = ev_node;
-
-        ev_node++;
-
-        return re;
-    }
 
     public String returnNewVar(variableType varType, Integer value)
     {
@@ -195,8 +177,6 @@ Possibly add more types, e.g. SemVarE, SemVarT etc.
 
 
             //threshold for trying out new indices; can be set higher?
-
-
 
 
         }
@@ -335,25 +315,10 @@ Possibly add more types, e.g. SemVarE, SemVarT etc.
         return reservedVariables;
     }
 
-    public void setReservedVariables(HashMap<variableType, List<String>> reservedVariables) {
-        VariableHandler.reservedVariables = reservedVariables;
-    }
-
 
     public HashMap<Integer, String> getAssignment() {
         return assignment;
     }
-
-    public void setAssignment(HashMap<Integer, String> assignment) {
-        this.assignment = assignment;
-    }
-
-    public static void resetVariableHandler()
-    {
-        eiids = null;
-        tids = null;
-    }
-
 
 
 }

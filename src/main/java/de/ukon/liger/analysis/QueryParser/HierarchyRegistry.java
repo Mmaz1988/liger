@@ -36,22 +36,5 @@ public class HierarchyRegistry {
         return Collections.unmodifiableMap(hierarchies);
     }
 
-    public List<String[]> getSuperiorPairs(String name) {
-        List<String> order = getHierarchy(name);
-        if (order.size() < 2) {
-            return Collections.emptyList();
-        }
 
-        List<String[]> pairs = new ArrayList<>();
-        for (int i = 0; i < order.size() - 1; i++) {
-            for (int j = i + 1; j < order.size(); j++) {
-                pairs.add(new String[] {order.get(i), order.get(j)});
-            }
-        }
-        return pairs;
-    }
-
-    public boolean isValidHierarchy(String name) {
-        return contains(name) && getHierarchy(name).stream().allMatch(Objects::nonNull);
-    }
 }

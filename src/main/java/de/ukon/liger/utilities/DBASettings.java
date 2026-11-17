@@ -36,8 +36,6 @@ public class DBASettings {
     public String inputFile;
     //Output Path
     public String outputFile;
-    //Input sentence
-    public String input;
     //rule file
     public String ruleFile;
     //resources directory
@@ -60,8 +58,6 @@ public class DBASettings {
     //for multistage proving
     public Boolean multi;
 
-    public XLEStarter.OS os;
-
     public DBASettings()
     {
         this.interactiveMode = true;
@@ -69,24 +65,11 @@ public class DBASettings {
         this.web = false;
         this.mcs = false;
         this.multi = false;
-        this.os = determineOs();
         this.multi = false;
         this.prolog = false;
     }
 
 
-    public XLEStarter.OS determineOs() {
-
-        if (System.getProperty("os.name").equals("Linux")) {
-            return XLEStarter.OS.LINUX;
-        } else if (System.getProperty("os.name").equals("Mac OS X")) {
-            return XLEStarter.OS.MAC;
-        } else if (System.getProperty("os.name").equals("Windows 10")) {
-            return XLEStarter.OS.WINDOWS;
-        } else {
-            return XLEStarter.OS.UNKNOWN;
-        }
-    }
     public void setOutputWriter(File file)
     {
         try {

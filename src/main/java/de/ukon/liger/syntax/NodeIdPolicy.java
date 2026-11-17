@@ -87,9 +87,6 @@ public final class NodeIdPolicy {
         return Optional.ofNullable(namespaces.get(matcher.group(1)));
     }
 
-    public Optional<String> familyOf(String value) {
-        return namespaceOf(value).map(Namespace::family);
-    }
 
     public Optional<String> defaultNodeTypeOf(String value) {
         return namespaceOf(value).map(Namespace::clientNodeType);

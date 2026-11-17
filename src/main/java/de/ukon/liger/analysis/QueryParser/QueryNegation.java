@@ -43,9 +43,6 @@ public class QueryNegation extends QueryExpression {
         return negatedQuery;
     }
 
-    public LinkedList<QueryExpression> getNegatedQueryList() {
-        return negatedQueryList;
-    }
 
     @Override
     public void calculateSolutions() {

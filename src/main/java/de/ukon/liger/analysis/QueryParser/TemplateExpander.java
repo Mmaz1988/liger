@@ -31,11 +31,6 @@ public class TemplateExpander {
         return expanded;
     }
 
-    public static List<String> expandPathQuery(String query, TemplateRegistry registry) {
-        List<String> expanded = new ArrayList<>();
-        expandPathSegments(splitPath(query), registry, 0, new ArrayList<>(), expanded);
-        return expanded;
-    }
 
     private static void expandTokens(List<String> tokens, TemplateRegistry registry,
                                      List<String> prefix, List<List<String>> out,

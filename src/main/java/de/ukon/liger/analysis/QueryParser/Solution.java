@@ -27,9 +27,6 @@ public class Solution extends AbstractSet<SolutionKey> {
         return solutionKeys;
     }
 
-    public void setSolutionKeys(Set<SolutionKey> solutionKeys) {
-        this.solutionKeys = solutionKeys == null ? new LinkedHashSet<>() : new LinkedHashSet<>(solutionKeys);
-    }
 
     public boolean isTruthValue() {
         return truthValue;

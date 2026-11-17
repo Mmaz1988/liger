@@ -31,7 +31,6 @@ import java.util.stream.Collectors;
 public class GraphConstraint implements Serializable {
 
 
-
     //basic string based representation of graph nodes and labeled edges
     private Set<ChoiceVar> reading;
     private String nodeIdentifier;
@@ -302,8 +301,5 @@ public class GraphConstraint implements Serializable {
         return root;
     }
 
-    public void setRoot(boolean root) {
-        this.root = root;
-    }
 
 }

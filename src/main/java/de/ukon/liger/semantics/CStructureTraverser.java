@@ -204,8 +204,6 @@ public class CStructureTraverser {
     }
 
 
-
-
     public void traverseCStructure(Object cstructure, List<ProofConstraint> proofTree, String rootId, String currentParent) {
         ProofConstraint potentialPC = null;
         //Check if there is a proof object associated with the current rootNode
@@ -385,29 +383,6 @@ public class CStructureTraverser {
         return null;
     }
 
-    public String getCProjProofNode(String node) {
-        QueryParser qp = new QueryParser(fs);
-        qp.generateQuery("*" + node + " !(cproj>t::) #t");
-        QueryParserResult qpr = qp.parseQuery(qp.getQueryList());
-
-        if (qpr.isSuccess) {
-            if (qpr.result.size() == 1) {
-                String tNode = qpr.result.keySet().stream().findAny().get().stream().filter(c -> c.variable.equals("t")).map(c -> c.reference).findFirst().get();
-                return tNode;
-            }
-        }
-            return null;
-    }
-
-    public String getPhi(String node) {
-        Set<GraphConstraint> projSet = fs.cStructureFacts.stream().
-                filter(x -> x.getFsNode().equals(node) && x.getRelationLabel().equals("phi")).
-                collect(Collectors.toSet());
-        if (!projSet.isEmpty()) {
-            return projSet.stream().findAny().map(GraphConstraint::getFsValue).get().toString();
-        }
-        return null;
-    }
 
     public ProofConstraint buildProofTree(Fstructure fs, String rootNode) {
         QueryParser qp = new QueryParser(fs);

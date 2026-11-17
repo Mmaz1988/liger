@@ -230,16 +230,6 @@ public class GlueSemanticsParser {
         private static final List<Character> xleQuotedChars = Arrays.asList('<', '>', '(', ')', '{', '}', '[', ']', '*', '+',
                 '-', '&', '|', '\\', '/', '~', '^', '$', '`', '#', '\'', ',', ':', '?', '=', '!', '@', '.', ';', '_');
 
-        public static String backquoteRegion(String input) {
-            StringBuilder output = new StringBuilder();
-            for (char c : input.toCharArray()) {
-                if (xleQuotedChars.contains(c)) {
-                    output.append('`');
-                }
-                output.append(c);
-            }
-            return output.toString();
-        }
 
         public static String backquoteSpaceRegion(String input) {
             StringBuilder output = new StringBuilder();

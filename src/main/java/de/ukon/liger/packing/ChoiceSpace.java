@@ -41,7 +41,6 @@ public class ChoiceSpace {
     public List<String> allVariables = new ArrayList<>();
 
 
-
     public LinkedHashMap<String,Object> toJson()
     {
         LinkedHashMap<String,Object> jsonMap = new LinkedHashMap<>();
@@ -91,8 +90,6 @@ public class ChoiceSpace {
 
         return cp;
     }
-
-
 
 
     public ChoiceSpace(List<String> choices)
@@ -290,14 +287,4 @@ public class ChoiceSpace {
     }
 
 
-    public boolean dominates(ChoiceVar a, ChoiceVar b)
-    {
-
-        for (ChoiceNode cn : this.choiceNodes)
-        {
-
-        }
-
-        return true;
-    }
 }
