@@ -20,6 +20,10 @@ public class LigerBatchParsingAnalysis {
      *  the batch ran them. Lets a client name the slowest and fastest sentence. */
     public LinkedHashMap<String, Long> timingsMs = new LinkedHashMap<>();
 
+    /** The XLE grammar the batch was parsed with, as LiGER had it loaded (not what the client
+     *  believes is loaded); null for a UD parse. */
+    public String grammar;
+
     public LigerBatchParsingAnalysis(HashMap<String,LigerSolutionAnnotationResponse> annotations, List<LigerGraphComponent> ruleApplicationGraph, String report) {
         this.annotations = annotations;
         this.ruleApplicationGraph = ruleApplicationGraph;

@@ -30,6 +30,10 @@ public class XLEStarter {
 
     public boolean isGlue;
 
+    /** The grammar as it was loaded (xle_paths.txt), before {@link #generateXLEStarterFile()}
+     *  converts a {@code .glue} grammar: what a client selected and a session stores. */
+    public String loadedGrammarPath;
+
     private final static Logger LOGGER = LoggerFactory.getLogger(XLEStarter.class);
 
     public XLEStarter(String xlePath, String grammarPath, OS operatingSystem) {
@@ -151,6 +155,7 @@ public class XLEStarter {
      * concurrent parses read each other's output.
      */
     public void generateXLEStarterFile() throws IOException {
+        loadedGrammarPath = grammarPath;
         useGlueGrammar();
         activeGrammarPath = grammarPath;
     }

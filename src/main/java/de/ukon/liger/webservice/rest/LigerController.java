@@ -386,6 +386,12 @@ public class LigerController {
             return limit;
         }
 
+        /** The XLE grammar this parser parses with, as loaded (xle_paths.txt when the request
+         *  started); null for UD, or before the first XLE parse. */
+        String grammar() {
+            return starter == null ? null : starter.loadedGrammarPath;
+        }
+
         /** Whether the grammar's MCs are read from its Prolog output (XLE without glue). */
         boolean prologMcs() throws IOException {
             return !LigerParserSelection.isUd(selection) && !starter().isGlue;
@@ -1449,6 +1455,7 @@ public class LigerController {
         LigerBatchParsingAnalysis analysis =
                 new LigerBatchParsingAnalysis(output, appliedRulesGraph, reportBuilder.toString());
         analysis.timingsMs = timingsMs;
+        analysis.grammar = parser.grammar();
         return analysis;
     }
 

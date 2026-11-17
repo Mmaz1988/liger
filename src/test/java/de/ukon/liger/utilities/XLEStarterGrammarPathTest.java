@@ -88,4 +88,18 @@ class XLEStarterGrammarPathTest {
             return null;
         });
     }
+
+    /** A parse reports the grammar as it was loaded -- the .glue path a client selected and a
+     *  session stores -- not the .lfg LiGER converts it to for XLE. */
+    @Test
+    void remembersTheGrammarAsLoadedBeforeConvertingAGlueGrammar(@TempDir Path dir) throws IOException {
+        Path grammar = dir.resolve("g.lfg.glue");
+        Files.writeString(grammar, "DEMO   ENGLISH   CONFIG (1.0)\n----\n");
+
+        XLEStarter starter = new XLEStarter("/opt/xle", grammar.toString(), XLEStarter.OS.MAC);
+        starter.generateXLEStarterFile();
+
+        assertEquals(grammar.toString(), starter.loadedGrammarPath);
+        assertEquals(dir.resolve("g.lfg").toString(), starter.grammarPath);
+    }
 }
