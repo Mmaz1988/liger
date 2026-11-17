@@ -78,14 +78,6 @@ public class DbaMain {
 
     public static void main(String[] args) throws IOException {
 
-        /*
-        LOGGER.setUseParentHandlers(false);
-        ConsoleHandler handler = new ConsoleHandler();
-        handler.setFormatter(new MyFormatter());
-        handler.setLevel(Level.ALL);
-        LOGGER.addHandler(handler);
-        LOGGER.setLevel(Level.ALL);
-         */
 
 
         LOGGER.info("Starting rewrite system -- copyright 2021 Mark-Matthias Zymla");

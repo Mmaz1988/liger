@@ -256,19 +256,6 @@ public class GraphConstraint implements Serializable {
 
       }
 
-    //for a given graph-constraint give a valid FsPath that is compatible with the annotation of the sentence
-    // currently being annotated (via variable handler)
-/*
-    public FsPath graphConstraintasPath(List<GraphConstraint> lg, GraphConstraint gc, VariableHandler vh)
-    {
-
-        FsPath out = new FsPath(gc,lg,vh,true);
-
-
-        return out;
-    }
-
-*/
     //Getter and Setter
     public String getFsNode() {
         return nodeIdentifier;

@@ -81,8 +81,6 @@ public class LigerController {
     private final static Logger LOGGER = Logger.getLogger(LigerController.class.getName());
 
     @Autowired
-    private LigerService ligerService;
-    @Autowired
     private SourceIndexResolverService sourceIndexResolverService;
     @Autowired
     private DrsProvenanceService drsProvenanceService;
