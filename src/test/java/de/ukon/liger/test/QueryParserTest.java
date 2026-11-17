@@ -13,10 +13,8 @@ import de.ukon.liger.syntax.xle.XLEoperator;
 import de.ukon.liger.utilities.PathVariables;
 import de.ukon.liger.utilities.VariableHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -250,48 +248,6 @@ public class QueryParserTest {
         }
     }
 
-    @Test
-    @Disabled("Requires merged-graph.json fixture, which was never committed and is missing from disk")
-    void testQueryParserValueEqualityOnMergedGraph() throws Exception {
-        Path mergedGraph = Paths.get("merged-graph.json");
-        LinkedHashMap<String, Object> json = new ObjectMapper().readValue(mergedGraph.toFile(), LinkedHashMap.class);
-        LinguisticStructure fs = LinguisticStructure.parseFromJson(json);
-
-        QueryParser qp = new QueryParser("#a SYN-ID %a & #b SRC %b & %a == %b", fs);
-        QueryParserResult qpr = qp.parseQuery(qp.getQueryList());
-
-        assertTrue(qpr.isSuccess);
-        assertEquals(4, qpr.result.keySet().size());
-        assertEquals(4, qpr.valueBindings.keySet().size());
-    }
-
-    @Test
-    @Disabled("Requires merged-graph.json fixture, which was never committed and is missing from disk")
-    void testInlineAndTemplateQueryOnMergedGraphReturnSameTwoSolutions() throws Exception {
-        Path mergedGraph = Paths.get("merged-graph.json");
-        LinkedHashMap<String, Object> json = new ObjectMapper().readValue(mergedGraph.toFile(), LinkedHashMap.class);
-        LinguisticStructure fs = LinguisticStructure.parseFromJson(json);
-
-        TemplateRegistry templateRegistry = new TemplateParser().parse(
-                "GF := SUBJ | OBJ | OBL . " +
-                "MCN-PATH(#a,#b) := #a ^(@GF*:~(->SUBJ)) #b . " +
-                "REFL-BIND(#f,#h) := @MCN-PATH(#f,#i) & #i ^(@GF) #j !(@GF) #h & superior(GF,#h,#i) .");
-        HierarchyRegistry hierarchyRegistry = new HierarchyParser().parse("GF ::= SUBJ > OBJ > OBL .");
-
-        String templateQuery = "#a ant #a & #a SYNSEM #b & @REFL-BIND(#b,#c)";
-        String inlineQuery = "#a ant #a & #a SYNSEM #b & #b ^(@GF*:~(->SUBJ)) #d ^(@GF) #e !(@GF) #c & superior(GF,#c,#d)";
-
-        QueryParser templateParser = new QueryParser(templateQuery, fs, templateRegistry, hierarchyRegistry);
-        QueryParserResult templateResult = templateParser.parseQueryWithTemplates(templateQuery).get(0);
-
-        QueryParser inlineParser = new QueryParser(inlineQuery, fs, templateRegistry, hierarchyRegistry);
-        QueryParserResult inlineResult = inlineParser.parseQuery(inlineParser.getQueryList());
-
-        assertTrue(templateResult.isSuccess);
-        assertEquals(2, templateResult.result.keySet().size());
-        assertEquals(2, inlineResult.result.keySet().size());
-        assertEquals(normalizeResult(inlineResult), normalizeResult(templateResult));
-    }
 
     @Test
     void testQueryParser17() {
