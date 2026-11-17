@@ -29,7 +29,7 @@ class PrintSolutionsSplitTest {
             Path solutions = dir.resolve("solutions.txt");
             Files.copy(Path.of("src/test/resources/xle_print_solutions/solutions.txt"), solutions);
 
-            assertEquals(2, XLEoperator.splitSolutions(solutions, dir, "sentence1"));
+            assertEquals(2, XLEoperator.splitSolutions(solutions, dir, "sentence1", 100));
             Files.delete(solutions);
 
             for (int n = 1; n <= 2; n++) {
@@ -50,6 +50,22 @@ class PrintSolutionsSplitTest {
                 assertEquals(9, structure.constraints.stream()
                         .filter(c -> "RESOURCE".equals(c.getRelationLabel())).count());
             }
+        } finally {
+            for (File f : dir.toFile().listFiles()) f.delete();
+            Files.delete(dir);
+        }
+    }
+
+    @Test
+    void onlyTheFirstSolutionsUpToTheLimitAreKept() throws IOException {
+        Path dir = Files.createTempDirectory("xle-print-solutions-limit");
+        try {
+            Path solutions = dir.resolve("solutions.txt");
+            Files.copy(Path.of("src/test/resources/xle_print_solutions/solutions.txt"), solutions);
+
+            assertEquals(1, XLEoperator.splitSolutions(solutions, dir, "sentence1", 1));
+            assertEquals(List.of("sentence1-1.pl", "solutions.txt"),
+                    java.util.Arrays.stream(dir.toFile().list()).sorted().toList());
         } finally {
             for (File f : dir.toFile().listFiles()) f.delete();
             Files.delete(dir);

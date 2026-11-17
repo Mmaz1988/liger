@@ -120,6 +120,24 @@ public class XLEoperator extends SyntaxOperator {
      * (xleplusglue docs/bug_reports/liger_xle_shared_tmp_dir_race.md).
      */
     public Path parseSentences(List<String> sentences, boolean unpack) {
+        return parseSentences(sentences, unpack, MAX_SOLUTIONS).workDir();
+    }
+
+    /** A parse's working directory and, for a single sentence, how many solutions XLE found
+     *  (null when it could not tell). */
+    public record XleParse(Path workDir, Integer found) {
+    }
+
+    /**
+     * As {@link #parseSentences(List, boolean)}, keeping at most {@code maxAnalyses} analyses.
+     * For a single sentence the parse script counts its solutions and, for more than one, prints
+     * them in the parse session ({@code print-solutions -prolog}); the first {@code maxAnalyses}
+     * become sentence1-<n>.pl. One solution (or none) keeps the packed file, which holds it
+     * completely. Only when XLE gives no plain count does XLE's unpacker run, which reads the
+     * packed file back and can drop facts (xleplusglue
+     * docs/bug_reports/prolog_mcs_lost_in_xle_unpack.md).
+     */
+    public XleParse parseSentences(List<String> sentences, boolean unpack, int maxAnalyses) {
         Path workDir;
         try {
             Path tmp = Paths.get(PathVariables.workingDirectory, "tmp");
@@ -139,6 +157,7 @@ public class XLEoperator extends SyntaxOperator {
             LOGGER.warning("Something went wrong while setting temporary files for parsing.\n" + e.getMessage());
         }
 
+        Integer found = null;
         try {
             LOGGER.info("Parsing: " + String.join(" | ", sentences));
             LOGGER.fine("XLE working directory: " + workDir);
@@ -146,36 +165,33 @@ public class XLEoperator extends SyntaxOperator {
             // Only sentence1 is ever unpacked, and the solutions XLE prints in the parse session
             // are the last sentence's: one sentence per parse.
             boolean printSolutions = unpack && sentences.size() == 1;
-            int exitCode = run(XLEStarter.writeParseScript(workDir, printSolutions ? MAX_SOLUTIONS : 0));
+            int exitCode = run(XLEStarter.writeParseScript(workDir, printSolutions));
             LOGGER.fine("Process exited with code: " + exitCode);
 
             if (exitCode == 0 && unpack) {
                 Path output = workDir.resolve("parser_output");
                 Path solutions = output.resolve(XLEStarter.SOLUTIONS_FILE);
-                Integer count = printSolutions ? solutionCount(output) : null;
+                found = printSolutions ? solutionCount(output) : null;
                 if (Files.exists(solutions)) {
-                    // 2..MAX_SOLUTIONS solutions, printed from the parse's chart.
-                    int written = splitSolutions(solutions, output, "sentence1");
-                    if (count != null && written != count) {
-                        LOGGER.warning("XLE counted " + count + " solutions, print-solutions printed " + written);
+                    int written = splitSolutions(solutions, output, "sentence1", maxAnalyses);
+                    if (found != null && written != Math.min(found, maxAnalyses)) {
+                        LOGGER.warning("XLE counted " + found + " solutions, print-solutions printed " + written);
+                    }
+                    if (found != null && found > maxAnalyses) {
+                        LOGGER.info("XLE found " + found + " solutions; the first " + maxAnalyses + " are kept");
                     }
                     Files.delete(solutions);
                     Files.deleteIfExists(output.resolve("sentence1.pl"));
-                } else if (count != null && count <= 1) {
+                } else if (found != null && found <= 1) {
                     // No parse or a single one: the packed file holds it completely.
-                    LOGGER.fine("XLE found " + count + " solution(s): the packed output is read as it is");
+                    LOGGER.fine("XLE found " + found + " solution(s): the packed output is read as it is");
                 } else {
-                    // More than MAX_SOLUTIONS (or no count): XLE's unpacker, capped at
-                    // MAX_SOLUTIONS. It reads the packed file back, which can drop facts
-                    // (docs/bug_reports/prolog_mcs_lost_in_xle_unpack.md in xleplusglue).
-                    LOGGER.warning("XLE found " + (count == null ? "an unknown number of" : count)
-                            + " solutions: unpacking the first " + MAX_SOLUTIONS
-                            + " with unpack-prolog-graph, which can drop facts");
+                    LOGGER.warning("XLE gave no solution count (" + found + "): unpacking the first "
+                            + maxAnalyses + " with unpack-prolog-graph, which can drop facts");
                     Path packed = output.resolve("sentence1");
                     int unpackExitCode = run(XLEStarter.writeUnpackScript(workDir, packed.toString(),
-                            String.valueOf(MAX_SOLUTIONS)));
+                            String.valueOf(maxAnalyses)));
                     if (unpackExitCode == 0) {
-                        LOGGER.fine("Unpacking process exited with code: " + unpackExitCode);
                         // The packed original; the unpacked sentence1-<n>.pl files stay.
                         Files.deleteIfExists(output.resolve("sentence1.pl"));
                     } else {
@@ -187,7 +203,7 @@ public class XLEoperator extends SyntaxOperator {
         } catch (Exception e) {
             LOGGER.warning("Failed to execute process: " + e.getMessage());
         }
-        return workDir;
+        return new XleParse(workDir, found);
     }
 
     /** Runs a script and logs its output; returns its exit code. */
@@ -219,8 +235,8 @@ public class XLEoperator extends SyntaxOperator {
         return exitCode;
     }
 
-    /** At most this many analyses of a sentence are read. */
-    static final int MAX_SOLUTIONS = 100;
+    /** The default limit: at most this many analyses of a sentence are read. */
+    public static final int MAX_SOLUTIONS = 100;
 
     /** The solution count the parse script wrote, or null when there is none or it is not a
      *  plain number. */
@@ -245,13 +261,16 @@ public class XLEoperator extends SyntaxOperator {
      * Splits {@code print-solutions -prolog} output (one {@code fstructure(...)} term per
      * solution, each under a "% Solution n:" header) into {@code <prefix>-<n>.pl} files in
      * {@code dir}, numbered from 1 in XLE's order, as {@code unpack-prolog-graph} names its
-     * files. Returns the number of files written.
+     * files; the first {@code limit} solutions only. Returns the number of files written.
      */
-    static int splitSolutions(Path solutions, Path dir, String prefix) throws IOException {
+    static int splitSolutions(Path solutions, Path dir, String prefix, int limit) throws IOException {
         String text = Files.readString(solutions);
         String[] parts = SOLUTION_HEADER.split(text);
         int n = 0;
         for (String part : parts) {
+            if (n >= limit) {
+                break;
+            }
             int start = part.indexOf("fstructure(");
             if (start < 0) {
                 continue;
@@ -315,13 +334,21 @@ public class XLEoperator extends SyntaxOperator {
 
     @Override
     public List<LinguisticStructure> parseSingle(String sentence, boolean unpack) {
-        List<String> singletonList = new ArrayList<>();
-        singletonList.add(sentence);
-        Path workDir = parseSentences(singletonList, unpack);
+        return parseSingle(sentence, unpack, MAX_SOLUTIONS).structures();
+    }
+
+    /** A sentence's analyses (at most the limit) and how many solutions XLE found (null when
+     *  it could not tell). */
+    public record ParsedSentence(List<LinguisticStructure> structures, Integer found) {
+    }
+
+    public ParsedSentence parseSingle(String sentence, boolean unpack, int maxAnalyses) {
+        XleParse parse = parseSentences(List.of(sentence), unpack, maxAnalyses);
         try {
-            return readStructures(workDir.resolve("parser_output").toFile());
+            return new ParsedSentence(readStructures(parse.workDir().resolve("parser_output").toFile()),
+                    parse.found());
         } finally {
-            deleteWorkDir(workDir);
+            deleteWorkDir(parse.workDir());
         }
     }
 

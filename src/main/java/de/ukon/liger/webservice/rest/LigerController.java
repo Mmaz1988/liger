@@ -186,9 +186,19 @@ public class LigerController {
                 null, request.sentence, request.ruleString, parser);
 
         LOGGER.info("Finished LiGER annotation. Returning results...");
-        return annotated.failure() != null
+        LigerSolutionAnnotationResponse response = annotated.failure() != null
                 ? LigerSolutionAnnotationResponse.failure(request.sentence, 0, annotated.failure())
                 : new LigerSolutionAnnotationResponse(request.sentence, annotated.solutions());
+        addLimit(response, parser.takeLimit(), null);
+        return response;
+    }
+
+    private static void addLimit(LigerSolutionAnnotationResponse response, LigerAnalysisLimit limit,
+                                 Integer sentenceIndex) {
+        if (limit != null) {
+            limit.sentenceIndex = sentenceIndex;
+            response.analysisLimits.add(limit);
+        }
     }
 
     /** One sentence's full annotation: one {@link LigerSolutionAnnotation} per syntactic
@@ -327,6 +337,8 @@ public class LigerController {
         private final List<LinguisticStructure> supplied;
         private XLEStarter starter;
         private XLEoperator xle;
+        /** The last parse's cut at the analysis limit, until taken (takeLimit). */
+        private LigerAnalysisLimit lastLimit;
 
         SentenceParser(LigerParserSelection selection) {
             this(selection, null);
@@ -346,16 +358,34 @@ public class LigerController {
             if (LigerParserSelection.isUd(selection) && (selection.model == null || selection.model.isBlank())) {
                 throw new IllegalArgumentException("A UD parse needs a model (see /list_ud_models).");
             }
+            try {
+                LigerParserSelection.maxAnalyses(selection, XLEoperator.MAX_SOLUTIONS);
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+            }
         }
 
         List<LinguisticStructure> parse(String sentenceId, String sentence) throws IOException {
             if (supplied != null) {
                 return supplied.stream().map(LinguisticStructure::copy).toList();
             }
+            lastLimit = null;
             if (LigerParserSelection.isUd(selection)) {
                 return List.of(StanzaClient.parse(sentenceId, sentence, selection.model));
             }
-            return xle().parseSingle(sentence, true);
+            int limit = LigerParserSelection.maxAnalyses(selection, XLEoperator.MAX_SOLUTIONS);
+            XLEoperator.ParsedSentence parsed = xle().parseSingle(sentence, true, limit);
+            if (parsed.found() != null && parsed.found() > limit) {
+                lastLimit = new LigerAnalysisLimit(sentence, parsed.structures().size(), parsed.found(), limit);
+            }
+            return parsed.structures();
+        }
+
+        /** The last parse's cut at the analysis limit, or null; cleared by taking it. */
+        LigerAnalysisLimit takeLimit() {
+            LigerAnalysisLimit limit = lastLimit;
+            lastLimit = null;
+            return limit;
         }
 
         /** Whether the grammar's MCs are read from its Prolog output (XLE without glue). */
@@ -413,6 +443,7 @@ public class LigerController {
             throws IOException {
 
         List<List<SequenceCandidate>> candidatesBySentence = new ArrayList<>();
+        List<LigerAnalysisLimit> limits = new ArrayList<>();
         int analysisIndex = 0;
         for (int sentenceIndex = 0; sentenceIndex < request.sentences.size(); sentenceIndex++) {
             String sentence = request.sentences.get(sentenceIndex);
@@ -444,6 +475,11 @@ public class LigerController {
             } else {
                 try {
                     parsed = parser.parse(sentenceIdFor(request.sentenceIds, sentenceIndex), sentence);
+                    LigerAnalysisLimit limit = parser.takeLimit();
+                    if (limit != null) {
+                        limit.sentenceIndex = sentenceIndex;
+                        limits.add(limit);
+                    }
                 } catch (IllegalStateException e) {
                     return LigerSolutionAnnotationResponse.failure(
                             String.join("\n", request.sentences), sentenceIndex, e.getMessage());
@@ -588,8 +624,10 @@ public class LigerController {
             variantIndex++;
         }
 
-        return new LigerSolutionAnnotationResponse(
+        LigerSolutionAnnotationResponse response = new LigerSolutionAnnotationResponse(
                 String.join("\n", request.sentences), solutions);
+        response.analysisLimits.addAll(limits);
+        return response;
     }
 
     /**
@@ -1580,9 +1618,11 @@ public class LigerController {
                     id, sentence, request.ruleString, parser);
 
             timingsMs.put(id, System.currentTimeMillis() - started);
-            output.put(id, annotated.failure() != null
+            LigerSolutionAnnotationResponse sentenceResponse = annotated.failure() != null
                     ? LigerSolutionAnnotationResponse.failure(sentence, 0, annotated.failure())
-                    : new LigerSolutionAnnotationResponse(sentence, annotated.solutions()));
+                    : new LigerSolutionAnnotationResponse(sentence, annotated.solutions());
+            addLimit(sentenceResponse, parser.takeLimit(), null);
+            output.put(id, sentenceResponse);
             allAppliedRules.put(id, annotated.appliedRules());
 
             int mcSets = annotated.solutions().stream()

@@ -160,29 +160,29 @@ public class XLEStarter {
     /** The script that parses {@code workDir}/testfile.lfg into {@code workDir}/parser_output,
      *  with the grammar {@link #generateXLEStarterFile()} resolved. */
     public static Path writeParseScript(Path workDir) throws IOException {
-        return writeParseScript(workDir, 0);
+        return writeParseScript(workDir, false);
     }
 
-    /** Written by the parse script with {@code printSolutions > 0}: the last sentence's
-     *  solution count as XLE counts it ({@code count_solutions}, made optimal). */
+    /** Written by the parse script with {@code printSolutions}: the last sentence's solution
+     *  count as XLE counts it ({@code count_solutions}, made optimal). */
     public static final String SOLUTION_COUNT_FILE = "solution-count.txt";
-    /** Written by the parse script with {@code printSolutions > 0}: every solution of the last
-     *  sentence, printed by {@code print-solutions -prolog} -- only for 2 to
-     *  {@code printSolutions} solutions. */
+    /** Written by the parse script with {@code printSolutions}: every solution of the last
+     *  sentence, printed by {@code print-solutions -prolog} -- only when XLE counts more than
+     *  one. */
     public static final String SOLUTIONS_FILE = "solutions.txt";
 
     /**
-     * The parse script, as {@link #writeParseScript(Path)}; with {@code printSolutions > 0} it
-     * also counts the last sentence's solutions into {@link #SOLUTION_COUNT_FILE} and, for 2 to
-     * {@code printSolutions} of them, prints each solution in the same XLE session
-     * ({@code print-solutions -prolog}) into {@link #SOLUTIONS_FILE}, both in parser_output.
+     * The parse script, as {@link #writeParseScript(Path)}; with {@code printSolutions} it also
+     * counts the last sentence's solutions into {@link #SOLUTION_COUNT_FILE} and, for more than
+     * one, prints every solution in the same XLE session ({@code print-solutions -prolog}) into
+     * {@link #SOLUTIONS_FILE}, both in parser_output. The caller keeps as many as it wants.
      *
      * The solutions are printed from the parse's own chart: XLE's {@code unpack-prolog-graph}
      * first reads the packed Prolog file back ({@code read_prolog_graph}), and that read-back
      * drops facts (an adjective's RESOURCE with glue-basic-semparser.lfg, xleplusglue
      * docs/bug_reports/prolog_mcs_lost_in_xle_unpack.md). It also saves the second XLE process.
      */
-    public static Path writeParseScript(Path workDir, int printSolutions) throws IOException {
+    public static Path writeParseScript(Path workDir, boolean printSolutions) throws IOException {
         String grammar = activeGrammarPath;
         if (grammar == null) {
             throw new IllegalStateException("No grammar resolved: call generateXLEStarterFile() first");
@@ -196,14 +196,13 @@ public class XLEStarter {
                 .append("create-parser {").append(grammar).append("}\n")
                 .append("parse-testfile {").append(scriptPath(workDir.resolve("testfile.lfg")))
                 .append("} -outputPrefix {").append(scriptPath(output.resolve("sentence"))).append("}\n");
-        if (printSolutions > 0) {
+        if (printSolutions) {
             tcl.append("set count [optimal-count [count_solutions $defaultparser]]\n")
                     .append("set countFile [open {").append(scriptPath(output.resolve(SOLUTION_COUNT_FILE)))
                     .append("} w]\n")
                     .append("puts $countFile $count\n")
                     .append("close $countFile\n")
-                    .append("if {[string is integer -strict $count] && $count > 1 && $count <= ")
-                    .append(printSolutions).append("} {\n")
+                    .append("if {[string is integer -strict $count] && $count > 1} {\n")
                     .append("    print-solutions -prolog {").append(scriptPath(output.resolve(SOLUTIONS_FILE)))
                     .append("} {}\n")
                     .append("}\n");

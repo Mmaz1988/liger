@@ -9,6 +9,8 @@ public class LigerSolutionAnnotationResponse {
     public boolean success = true;
     public Integer failedSentenceIndex;
     public String failureMessage;
+    /** Sentences whose XLE parse was cut at the request's analysis limit; empty otherwise. */
+    public List<LigerAnalysisLimit> analysisLimits = new java.util.ArrayList<>();
 
     public java.util.LinkedHashMap<String, Object> structureJson;
 
