@@ -160,6 +160,29 @@ public class XLEStarter {
     /** The script that parses {@code workDir}/testfile.lfg into {@code workDir}/parser_output,
      *  with the grammar {@link #generateXLEStarterFile()} resolved. */
     public static Path writeParseScript(Path workDir) throws IOException {
+        return writeParseScript(workDir, 0);
+    }
+
+    /** Written by the parse script with {@code printSolutions > 0}: the last sentence's
+     *  solution count as XLE counts it ({@code count_solutions}, made optimal). */
+    public static final String SOLUTION_COUNT_FILE = "solution-count.txt";
+    /** Written by the parse script with {@code printSolutions > 0}: every solution of the last
+     *  sentence, printed by {@code print-solutions -prolog} -- only for 2 to
+     *  {@code printSolutions} solutions. */
+    public static final String SOLUTIONS_FILE = "solutions.txt";
+
+    /**
+     * The parse script, as {@link #writeParseScript(Path)}; with {@code printSolutions > 0} it
+     * also counts the last sentence's solutions into {@link #SOLUTION_COUNT_FILE} and, for 2 to
+     * {@code printSolutions} of them, prints each solution in the same XLE session
+     * ({@code print-solutions -prolog}) into {@link #SOLUTIONS_FILE}, both in parser_output.
+     *
+     * The solutions are printed from the parse's own chart: XLE's {@code unpack-prolog-graph}
+     * first reads the packed Prolog file back ({@code read_prolog_graph}), and that read-back
+     * drops facts (an adjective's RESOURCE with glue-basic-semparser.lfg, xleplusglue
+     * docs/bug_reports/prolog_mcs_lost_in_xle_unpack.md). It also saves the second XLE process.
+     */
+    public static Path writeParseScript(Path workDir, int printSolutions) throws IOException {
         String grammar = activeGrammarPath;
         if (grammar == null) {
             throw new IllegalStateException("No grammar resolved: call generateXLEStarterFile() first");
@@ -167,10 +190,27 @@ public class XLEStarter {
         if (operatingSystem == OS.WINDOWS) {
             grammar = HelperMethods.formatWslString(grammar);
         }
-        String command = "xle -noTk -e \"set timeout 5; create-parser " + grammar
-                + "; parse-testfile " + scriptPath(workDir.resolve("testfile.lfg"))
-                + " -outputPrefix " + scriptPath(workDir.resolve("parser_output").resolve("sentence"))
-                + "; exit\"\n";
+        Path output = workDir.resolve("parser_output");
+        StringBuilder tcl = new StringBuilder()
+                .append("set timeout 5\n")
+                .append("create-parser {").append(grammar).append("}\n")
+                .append("parse-testfile {").append(scriptPath(workDir.resolve("testfile.lfg")))
+                .append("} -outputPrefix {").append(scriptPath(output.resolve("sentence"))).append("}\n");
+        if (printSolutions > 0) {
+            tcl.append("set count [optimal-count [count_solutions $defaultparser]]\n")
+                    .append("set countFile [open {").append(scriptPath(output.resolve(SOLUTION_COUNT_FILE)))
+                    .append("} w]\n")
+                    .append("puts $countFile $count\n")
+                    .append("close $countFile\n")
+                    .append("if {[string is integer -strict $count] && $count > 1 && $count <= ")
+                    .append(printSolutions).append("} {\n")
+                    .append("    print-solutions -prolog {").append(scriptPath(output.resolve(SOLUTIONS_FILE)))
+                    .append("} {}\n")
+                    .append("}\n");
+        }
+        Path tclFile = workDir.resolve("parse.tcl");
+        Files.writeString(tclFile, tcl.toString());
+        String command = "xle -noTk -e \"source {" + scriptPath(tclFile) + "}; exit\"\n";
         Path file = writeScript(workDir.resolve("xlebash.sh"), scriptHeader() + command);
         LOGGER.debug("Generated xlebash.sh at " + file);
         return file;
