@@ -31,28 +31,6 @@ public class LigerWebNode extends LigerGraphComponent {
             }
      */
 
-    /*
-    public LigerWebNode(String id, String type) {
-        HashMap<String, Object> data = new HashMap<>();
-        data.put("id", id);
-        data.put("node_type", type);
-        data.put("label", id);
-
-        this.data = data;
-    }
-
-    public LigerWebNode(String id, String type, HashMap<String, String> avp)
-    {
-        HashMap<String,Object> data = new HashMap<>();
-        data.put("id",id);
-        data.put("node_type",type);
-        data.put("label", id);
-        data.put("avp",avp);
-
-        this.data = data;
-    }
-
-     */
 
     public LigerWebNode(String id, String type, String label)
     {
@@ -75,33 +53,4 @@ public class LigerWebNode extends LigerGraphComponent {
         this.data = data;
     }
 
-    /*
-
-    public LigerWebNode(String id, String type, HashMap<String, String> avp, String projection)
-    {
-        HashMap<String,Object> data = new HashMap<>();
-        data.put("id",id);
-        data.put("node_type",type);
-        data.put("label", id);
-        data.put("avp",avp);
-        data.put("projection",projection);
-
-        this.data = data;
-    }
-
-    //Edge
-    public LigerWebNode(String id, String source, String target, String label, String type)
-    {
-        HashMap<String,Object> data = new HashMap<>();
-        data.put("id",id);
-        data.put("source",source);
-        data.put("target",target);
-        data.put("label",label);
-        data.put("edge_type",type);
-
-        this.data = data;
-
-    }
-
-     */
 }

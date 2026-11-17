@@ -109,7 +109,6 @@ public class XLEoperator extends SyntaxOperator {
     }
 
 
-
     /**
      * Parses {@code sentences} with XLE in a working directory of its own and returns it; the
      * caller reads {@code parser_output/} from it and deletes it ({@link #deleteWorkDir}).
@@ -299,33 +298,6 @@ public class XLEoperator extends SyntaxOperator {
         }
     }
 
-    //TODO parse multiple
-    /*
-    public HashMap<Integer,LinguisticStructure> parseMultiple(LinkedHashMap<Integer,String> sentences)
-    {
-        List<String> sentenceList = new ArrayList<>();
-        sentenceList.addAll(sentences.values());
-
-        parseSentences(sentenceList);
-
-
-
-        File fsFile = new File(Paths.get(PathVariables.workingDirectory,"tmp","parser_output").toString());
-
-        if (fsFile.isDirectory()) {
-            File[] files = fsFile.listFiles((d, name) -> name.endsWith(".pl"));
-
-            for (int i = 0; i < files.length; i++) {
-                LinkedHashMap<String, LinguisticStructure> fsRef = fs2Java(files[i].getPath());
-                //close fsFile
-
-            }
-
-        }
-            return null;
-    }
-
-     */
 
     public List<LinguisticStructure> parseSingle(String sentence)
     {
@@ -498,7 +470,5 @@ public class XLEoperator extends SyntaxOperator {
 
 
 }
-
-
 
 

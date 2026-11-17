@@ -49,8 +49,6 @@ public class LinguisticStructure {
     public static final String UD = "ud";
 
 
-
-
     /** Separates the sentences of an assembled sequence, both in its text and in the character
      *  offsets of its tokens. */
     public static final String SENTENCE_SEPARATOR = "\n";
@@ -256,68 +254,6 @@ public class LinguisticStructure {
         constraints.add(new GraphConstraint(
                 Set.of(new ChoiceVar("1")), nodeId, name, String.valueOf(value), null, false));
     }
-/*
-
-    //TODO fix for cyclic structures
-    public List<List<GraphConstraint>> getSubstructures(String name)
-    {
-        List<GraphConstraint> allConstraints = this.returnFullGraph();
-
-        List<String> topNodes = new ArrayList<>();
-        for (GraphConstraint g : allConstraints)
-        {
-            if (g.getRelationLabel().equals(name))
-            {
-                topNodes.add((String) g.getFsValue());
-            }
-        }
-
-        List<List<GraphConstraint>> out = new ArrayList<>();
-
-        for (String node : topNodes)
-        {
-            List<GraphConstraint> matrix = new ArrayList<>();
-            Set<String> daugtherNodes = new HashSet<>();
-
-            for (GraphConstraint g: allConstraints)
-            {
-                if (g.getFsNode().equals(node))
-                {
-
-                    if (HelperMethods.isInteger(g.getFsValue())) {
-                        daugtherNodes.add((String) g.getFsValue());
-                    }
-                    matrix.add(g);
-                }
-
-                while (!daugtherNodes.isEmpty())
-                {
-                    Set<String> helperList = new HashSet<>();
-                    for (GraphConstraint g1 : allConstraints)
-                    {
-                        if (daugtherNodes.contains(g1.getFsNode()))
-                        {
-                            matrix.add(g1);
-                            if (HelperMethods.isInteger(g1.getFsValue()))
-                            {
-                                helperList.add((String) g1.getFsValue());
-                            }
-                        }
-                    }
-                    daugtherNodes = helperList;
-
-                }
-
-            }
-
-            out.add(matrix);
-        }
-
-        return out;
-
-    }
-
-*/
 
 
 }

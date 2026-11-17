@@ -166,31 +166,6 @@ public class QueryParser {
         generateQuery(query);
     }
 
-/*
-
-    public QueryParser(String query, HashMap<Integer,GraphConstraint> fsIndices)
-    {
-
-
-        for (Integer key : fsIndices.keySet())
-        {
-            usedKeys.add(fsIndices.get(key).getFsNode());
-        }
-
-        //Part 1, String to QueryExpression element
-        this.fsIndices = fsIndices;
-        generateQuery(query);
-
-    }
-
-
-
-    public QueryParser(Deque<String> queryDeque, HashMap<Integer, GraphConstraint> fsIndices)
-    {
-        this.fsIndices = fsIndices;
-        this.queryList = generateQuery(queryDeque);
-    }
- */
 
     public LinkedList<QueryExpression> generateQueryList(Deque<String> queryDeque){
         return generateQueryList(queryDeque, true);
@@ -716,10 +691,6 @@ public class QueryParser {
         }
         return normalized;
     }
-
-
-
-
 
 
     private static final Set<String> OPERATORS = Set.of("\u0026", "==", "!=", "<", ">", "<=", ">=");

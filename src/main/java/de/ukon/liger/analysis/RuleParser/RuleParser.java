@@ -58,7 +58,6 @@ public class RuleParser {
     private List<Rule> rules = new ArrayList<Rule>();
 
 
-
     private LinkedHashSet<Rule> appliedRules = new LinkedHashSet<>();
     private LinkedHashSet<Rule> deletingRules = new LinkedHashSet<>();
     private LinkedHashMap<Integer, LinkedHashSet<GraphConstraint>> addedAnnotationsByRule = new LinkedHashMap<>();
@@ -148,7 +147,6 @@ public class RuleParser {
 
 
     }
-
 
 
     public Set<LinguisticStructure> addAnnotation2(Set<LinguisticStructure> structures) {
@@ -901,8 +899,6 @@ public class RuleParser {
             }
 
 
-
-
             if (r.isRewrite())
             {
                 boolean deleteOnly = r.getRight() != null && "0".equals(r.getRight().trim());
@@ -993,7 +989,6 @@ public class RuleParser {
             if (!annotation.keySet().isEmpty()) {
 
 
-
                 for (Integer i : annotation.keySet())
                 {
                     newIndexedInidces.put(keys,annotation.get(i));
@@ -1003,7 +998,6 @@ public class RuleParser {
                 //adds newly created constraints to the contents of queryParser so they are parsed in subsequent rules
                 qp.setFsIndices(newIndexedInidces);
          //       fs.constraints = newConstraints;
-
 
 
                 LOGGER.debug("Added the following facts:");
@@ -1330,7 +1324,6 @@ public class RuleParser {
                 }
 
 
-
                 if (i < fileString.length() - 1) {
                     c = fileString.charAt(i);
                     left.append(c);
@@ -1491,237 +1484,3 @@ public class RuleParser {
 }
 
 
-
-
-
-
-/*
-
-    public void loadRules(String path)
-    {
-        List<Rule> rules = new ArrayList<>();
-
-        try {
-            File f = new File(path);
-            FileReader fr = new FileReader(f);
-            BufferedReader br = new BufferedReader(fr);
-            String line;
-
-            while ((line = br.readLine()) != null) {
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-                if (line.startsWith("//"))
-                {
-                    continue;
-                }
-                if (line.contains("replace=true;"))
-                {
-                    this.replace = true;
-                    continue;
-                }
-                Rule r = new Rule(line);
-                rules.add(r);
-            }
-        }catch(Exception e)
-        {
-         LOGGER.error("Couldn't read rule file");
-        }
-        this.rules = rules;
-    }
-
-
-    public void addAnnotations()
-    {
-        for (SyntacticStructure fs : fsList)
-        {
-            addAnnotation2(fs);
-        }
-
-    }
-
- */
-
-    /*
-    public void addAnnotation(Fstructure fs)
-    {
-        analysis.QueryParser qp = new analysis.QueryParser(fs,true);
-
-
-
-        Integer key = qp.getFsIndices().keySet().size();
-
-        for (Rule r : rules)
-        {
-
-            HashMap<Integer, GraphConstraint> annotation = new LinkedHashMap<>();
-
-            qp.resetParser();
-            qp.generateQuery(r.getLeft());
-            QueryParserResult qpr = qp.parseQuery(qp.getQueryList());
-
-            if  (qpr.isSuccess)
-            {
-
-
-                List<String> search = new ArrayList<String>(Arrays.asList(r.getRight().split("&")));
-
-                try {
-                    //for (String searchString : search) {
-                    for (int i = 0; i < search.size(); i++)
-                    {
-
-                       String searchString = search.get(i).trim();
-
-                        Matcher graphMatcher = graphPattern.matcher(searchString);
-
-                        if (graphMatcher.matches()) {
-                            Matcher nodeMatcher = analysis.QueryParser.fsNodePattern.matcher(graphMatcher.group(1));
-                            Matcher valueMatcher = analysis.QueryParser.fsNodePattern.matcher(graphMatcher.group(3));
-                            HashMap<Integer,GraphConstraint> newConstraints = new LinkedHashMap<>();
-
-                            boolean valueMatches = valueMatcher.matches();
-
-                            if (nodeMatcher.matches()) {
-                                if (variableIsAssigned(qpr,nodeMatcher.group(1)))
-                                {
-                                    HashMap<String,Set<String>> newValues = new LinkedHashMap<>();
-
-                                    for (String key2 : qp.getFsVarAssignment().get(nodeMatcher.group(1)))
-                                    {
-                                        if (valueMatches) {
-                                            if (qp.getFsVarAssignment().containsKey(valueMatcher.group(1))) {
-                                                for (String key3 : qp.getFsVarAssignment().get(valueMatcher.group(1))) {
-                                                    GraphConstraint c = new GraphConstraint();
-                                                    c.setFsNode(key2);
-                                                    c.setRelationLabel(graphMatcher.group(2));
-                                                    c.setFsValue(key3);
-                                                    newConstraints.put(key,c);
-                                                    key++;
-
-                                                }
-                                            }
-                                            else
-                                            {
-                                                String newFsNode = qp.returnUnusedVar();
-
-                                                if (!newValues.keySet().contains(valueMatcher.group(1)))
-                                                {
-                                                    newValues.put(valueMatcher.group(1),new LinkedHashSet<>());
-                                                }
-                                                newValues.get(valueMatcher.group(1)).add(newFsNode);
-                                             //   qp.getFsVarAssignment().put(valueMatcher.group(1),new LinkedHashSet<>());
-                                             //   qp.getFsVarAssignment().get(valueMatcher.group(1)).add(newFsNode);
-                                                GraphConstraint c = new GraphConstraint();
-                                                c.setFsNode(key2);
-                                                c.setRelationLabel(graphMatcher.group(2));
-                                                c.setFsValue(newFsNode);
-
-                                                newConstraints.put(key,c);
-                                                key++;
-
-                                            }
-                                        }
-                                        else
-                                        {
-                                            GraphConstraint c = new GraphConstraint();
-                                            c.setFsNode(key2);
-                                            c.setRelationLabel(graphMatcher.group(2));
-
-
-                                            c.setFsValue(graphMatcher.group(3));
-                                            newConstraints.put(key,c);
-                                            key++;
-                                        }
-                                    }
-
-                                    qp.getFsVarAssignment().putAll(newValues);
-
-                                } else
-                                {
-
-                                    String key2 = qp.returnUnusedVar();
-                                    qp.getFsVarAssignment().put(nodeMatcher.group(1),new LinkedHashSet<>());
-                                    qp.getFsVarAssignment().get(nodeMatcher.group(1)).add(key2);
-
-
-                                    if (valueMatches) {
-                                        if (qp.getFsVarAssignment().containsKey(valueMatcher.group(1))) {
-                                            for (String key3 : qp.getFsVarAssignment().get(valueMatcher.group(1))) {
-                                                GraphConstraint c = new GraphConstraint();
-                                                c.setFsNode(key2);
-                                                c.setRelationLabel(graphMatcher.group(2));
-                                                c.setFsValue(key3);
-
-
-                                                qp.getVarAssignment().put(nodeMatcher.group(1),new LinkedHashSet<>());
-                                                qp.getVarAssignment().get(nodeMatcher.group(1)).add(key);
-                                                newConstraints.put(key,c);
-                                                key++;
-
-                                            }
-                                        }
-                                        else
-                                        {
-                                            String newFsNode = qp.returnUnusedVar();
-                                            qp.getFsVarAssignment().put(valueMatcher.group(1),new LinkedHashSet<>());
-                                            qp.getFsVarAssignment().get(valueMatcher.group(1)).add(newFsNode);
-                                            GraphConstraint c = new GraphConstraint();
-                                            c.setFsNode(key2);
-                                            c.setRelationLabel(graphMatcher.group(2));
-                                            c.setFsValue(newFsNode);
-
-
-                                            qp.getVarAssignment().put(nodeMatcher.group(1),new LinkedHashSet<>());
-                                            qp.getVarAssignment().get(nodeMatcher.group(1)).add(key);
-                                            newConstraints.put(key,c);
-                                            key++;
-
-                                        }
-                                    }
-                                    else
-                                    {
-                                        GraphConstraint c = new GraphConstraint();
-                                        c.setFsNode(key2);
-                                        c.setRelationLabel(graphMatcher.group(2));
-
-
-                                        c.setFsValue(graphMatcher.group(3));
-
-                                        qp.getVarAssignment().put(nodeMatcher.group(1),new LinkedHashSet<>());
-                                        qp.getVarAssignment().get(nodeMatcher.group(1)).add(key);
-                                        newConstraints.put(key,c);
-                                        key++;
-                                    }
-
-                                }
-
-                            }
-                            annotation.putAll(newConstraints);
-
-                        }
-                    }
-                } catch(Exception e)
-                {
-                    LOGGER.error("Failed to parse rule right-hand side");
-                }
-
-
-            }
-
-
-
-            qp.getFsIndices().putAll(annotation);
-
-            for (Integer akey : annotation.keySet())
-            {
-             fs.annotation.add(annotation.get(akey));
-            }
-
-
-        }
-
-
-    }
-
-*/

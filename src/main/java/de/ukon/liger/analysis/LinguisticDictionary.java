@@ -36,21 +36,6 @@ import java.util.List;
 
 public class LinguisticDictionary {
 
-/*
-    @Test
-    public void testLoadDict() throws IOException {
-        HashMap<String, HashMap<String, List<String>>> result;
-        String filename = "zukunftsverben.txt";
-        String path_to_txt = "C:\\Users\\Celeste\\IdeaProjects\\SpringDemo\\resources\\dicts\\";
-        result = text2Dict(path_to_txt, filename);
-        //compare number of keys
-        Assertions.assertEquals(3, result.get("tense").size());
-        //compare number of elements in every list
-        Assertions.assertEquals(29, result.get("tense").get("FUTURE_POSSIBLE").size());
-        Assertions.assertEquals(9, result.get("tense").get("FUTURE_PREDICTION").size());
-        Assertions.assertEquals(16, result.get("tense").get("FUTURE_PLANNED").size());
-    }
-*/
 
     private final static Logger LOGGER = LoggerFactory.getLogger(LinguisticDictionary.class);
 
@@ -120,17 +105,6 @@ public class LinguisticDictionary {
         }
     }
 
-    /*public static HashMap<String, Object> json2hashmap(String path_to_json) throws IOException {
-        Gson gson = new Gson();
-        String text = Files.readString(Paths.get(path_to_json));
-
-        Type type = new TypeToken<HashMap<String, Object>>() {
-        }.getType();
-        HashMap<String, Object> map_of_verbs = gson.fromJson(text, type);
-
-
-        return map_of_verbs;
-    }*/
 }
 
 

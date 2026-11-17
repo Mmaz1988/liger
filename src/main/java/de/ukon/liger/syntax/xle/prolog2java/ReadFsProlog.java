@@ -483,37 +483,4 @@ public class ReadFsProlog implements Serializable {
     }
 
 
-/*
-    public static String writeConstraints(readFsProlog prolog)
-    {
-        List<String> constraints = prolog.prolog;
-
-        StringBuilder builder = new StringBuilder();
-
-        // adds the corresponding sentence as first line
-        builder.append(prolog.sentence);
-        builder.append(System.lineSeparator());
-*/
-/*
-        //Sets sentence as working variable
-        setCurrentSentence(prolog.sentence);
-*//*
-
-        for (int i = 0; i < constraints.size(); i++) {
-            // adds f-structure constraints line by line;
-            builder.append(constraints.get(i));
-            builder.append(System.lineSeparator());
-        }
-        return builder.toString();
-    }
-*/
-
-/*
-    public static HashMap<Integer,List<Pair<String,Object>>> fs2HashMap(List<String> fstructure)
-    {
-
-
-    }
-*/
-
 }

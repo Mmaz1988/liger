@@ -39,34 +39,6 @@ public class PathVariables {
 
     private final static Logger LOGGER = LoggerFactory.getLogger(PathVariables.class);
 
-    /*
-
-    public PathVariables()
-    {
-        try {
-            testPath = returnResourcesFolder() + "testFiles/";
-            dictPath = returnResourcesFolder() + "dicts/";
-        }catch(Exception e)
-        {
-            System.out.println("Failed to locate working directory.");
-                    }
-    }
-
-    public static void main(String[] args) {
-        try {
-            PathVariables pv = new PathVariables();
-            System.out.println(PathVariables.class.getProtectionDomain().getCodeSource().getLocation().toURI().getPath().toString());
-            System.out.println(ClassLoader.getSystemClassLoader().getResource(".").getPath().toString());
-
-            System.out.println(testPath);
-            System.out.println(dictPath);
-
-
-        }
-        catch(Exception e)
-        {System.out.println("failed");}
-    }
-*/
 
     public static void initializePathVariables() {
         if (workingDirectory != null) {
@@ -97,12 +69,9 @@ public class PathVariables {
     }
 
 
-
-
     /**
-     * The project's grammars folder, as a real path: {@code <resources>/../grammars}, where
-     * {@link XLEStarter#listGrammars()} looks too. Null when there is none. The workspace in
-     * the client browses no further up than this.
+     * The project's grammars folder, as a real path: {@code <resources>/../grammars}. Null when
+     * there is none. The workspace in the client browses no further up than this.
      */
     public static Path grammarsRoot() {
         if (workingDirectory == null) {

@@ -248,46 +248,6 @@ public class GlueSemantics {
          }
 
 
-/*
-              else {
-                  for (int j = 0; j < keyListGrammar.size(); j++) {
-                      Set<ChoiceVar> keyGrammar = keyListGrammar.get(j);
-
-                      sb.append("{");
-                      sb.append("\n");
-
-                      if (!unpackedSem.get(keyLiger).isEmpty()) {
-                          sb.append("//Liger");
-                          sb.append("\n");
-
-
-                          for (String s : unpackedSem.get(keyLiger)) {
-                              sb.append(s);
-                              sb.append("\n");
-                          }
-                      }
-
-                      if (!grammarSem.get(keyGrammar).isEmpty()) {
-                          sb.append("//Grammar");
-                          sb.append("\n");
-
-                          for (String s : grammarSem.get(keyGrammar)) {
-                              sb.append(s);
-                              sb.append("\n");
-                          }
-                      }
-
-                      sb.append("}");
-
-                      if (i < keyListGrammar.size() - 1 || keyListGrammar.size() -1 < keyListLiger.size() - 1) {
-                          sb.append("\n");
-                      }
-                  }
-              }
-
- */
-
-
          if (prolog && unpackedSem.isEmpty())
          {
              return prologMCs;
@@ -769,7 +729,6 @@ public class GlueSemantics {
     }
 
 
-
     //Extracts a XLE+Glue version 2 mc from Prolog
     //Ignores any choice that is not the default choice (choice 1)
     public String parseMCfromProlog(String glueNode, List<GraphConstraint> ls)
@@ -1247,7 +1206,6 @@ public class GlueSemantics {
             de.ukon.liger.syntax.xle.XLEoperator.deleteWorkDir(workDir);
         }
     }
-
 
 
 }

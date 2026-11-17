@@ -313,7 +313,6 @@ public class FsProlog2Java {
          */
 
 
-
         for (int i = 0; i < plFs.cstr.size(); i++)
         {
             boolean root = false;
@@ -456,7 +455,6 @@ public class FsProlog2Java {
                 String end = surfaceFormMatcher.group(5);
 
 
-
                 Set<ChoiceVar> choiceVar = null;
 
                 choiceVar = ChoiceSpace.parseChoice(context);
@@ -472,20 +470,8 @@ public class FsProlog2Java {
             //TODO semform data.. Do we need it?
 
 
-
         }
 
-        //TODO add to logger?
-        // Debug print fsHash
-/*
-        for (Set<ChoiceVar> key1 : fsHash.keySet()) {
-            for (Integer key : fsHash.get(key1).keySet()) {
-                String keyO = key.toString();
-                String value = fsHash.get(key1).get(key).toString();
-                LOGGER.debug("{} {} {}", key1, keyO, value);
-            }
-        }
-*/
 
         if (graphConstraints.size() < plFs.fstr.size() + plFs.cstr.size())
         {
