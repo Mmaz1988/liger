@@ -8,12 +8,11 @@ import java.util.List;
  * The pre-Stage-4 batch shape: ONE {@link LigerRuleAnnotation} per sentence, with every
  * syntactic analysis's meaning constructors concatenated and no structure of its own.
  *
- * Kept only for {@code /multistage_to_batch} and {@code /apply_rules_to_dependency_batch},
- * which have genuinely different semantics from the XLE batch parse and no test coverage
- * here. {@code /apply_rules_to_batch} moved to {@link LigerBatchParsingAnalysis}, whose
+ * Kept only for {@code /multistage_to_batch}, which has genuinely different semantics from
+ * the XLE batch parse and no test coverage here. {@code /apply_rules_to_batch} moved to {@link LigerBatchParsingAnalysis}, whose
  * per-sentence payload is exactly what {@code /apply_rules_xle} returns.
  *
- * If either of these two endpoints stays in use, it should move to the same shape rather
+ * If that endpoint stays in use, it should move to the same shape rather
  * than keeping this one alive -- see xleplusglue/docs/plans/SHARED_PIPELINE_PLAN.md,
  * invariant I6.
  */
