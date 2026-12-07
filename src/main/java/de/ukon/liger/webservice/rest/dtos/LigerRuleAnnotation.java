@@ -2,7 +2,6 @@ package de.ukon.liger.webservice.rest.dtos;
 
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 
 import de.ukon.liger.syntax.GraphConstraint;
 
@@ -22,10 +21,6 @@ public class LigerRuleAnnotation {
 
     public LinkedHashMap<Integer, LinkedHashSet<GraphConstraint>> addedAnnotationsByRule;
 
-    public List<LinkedHashMap<String, Object>> structureVariants;
-
-    public List<LigerWebGraph> structureVariantGraphs;
-
     public String meaningConstructors;
 
     public int numberOfMCsets;
@@ -42,8 +37,6 @@ public class LigerRuleAnnotation {
         this.highlightedNodeIds = new LinkedHashSet<>();
         this.highlightedNodeIdsByRule = new LinkedHashMap<>();
         this.addedAnnotationsByRule = new LinkedHashMap<>();
-        this.structureVariants = new java.util.ArrayList<>();
-        this.structureVariantGraphs = new java.util.ArrayList<>();
     }
 
     public LigerRuleAnnotation(LigerWebGraph graph, LinkedHashSet<LigerRule> appliedRules, LinkedHashMap<String, Object> structureJson)
@@ -54,8 +47,6 @@ public class LigerRuleAnnotation {
         this.highlightedNodeIds = new LinkedHashSet<>();
         this.highlightedNodeIdsByRule = new LinkedHashMap<>();
         this.addedAnnotationsByRule = new LinkedHashMap<>();
-        this.structureVariants = new java.util.ArrayList<>();
-        this.structureVariantGraphs = new java.util.ArrayList<>();
     }
 
     public LigerRuleAnnotation(LigerWebGraph graph, LinkedHashSet<LigerRule> appliedRules, String meaningConstructors, GrammarAxioms axioms)
@@ -67,8 +58,6 @@ public class LigerRuleAnnotation {
         this.highlightedNodeIds = new LinkedHashSet<>();
         this.highlightedNodeIdsByRule = new LinkedHashMap<>();
         this.addedAnnotationsByRule = new LinkedHashMap<>();
-        this.structureVariants = new java.util.ArrayList<>();
-        this.structureVariantGraphs = new java.util.ArrayList<>();
     }
 
     public LigerRuleAnnotation(String sentence, LigerWebGraph graph, LinkedHashSet<LigerRule> appliedRules, String meaningConstructors, int numberOfMCsets, GrammarAxioms axioms)
@@ -82,8 +71,6 @@ public class LigerRuleAnnotation {
         this.highlightedNodeIds = new LinkedHashSet<>();
         this.highlightedNodeIdsByRule = new LinkedHashMap<>();
         this.addedAnnotationsByRule = new LinkedHashMap<>();
-        this.structureVariants = new java.util.ArrayList<>();
-        this.structureVariantGraphs = new java.util.ArrayList<>();
     }
 
     public LigerRuleAnnotation(String sentence, LigerWebGraph graph, LinkedHashSet<LigerRule> appliedRules, String meaningConstructors, int numberOfMCsets, GrammarAxioms axioms, LinkedHashMap<String, Object> structureJson)
@@ -98,7 +85,5 @@ public class LigerRuleAnnotation {
         this.highlightedNodeIds = new LinkedHashSet<>();
         this.highlightedNodeIdsByRule = new LinkedHashMap<>();
         this.addedAnnotationsByRule = new LinkedHashMap<>();
-        this.structureVariants = new java.util.ArrayList<>();
-        this.structureVariantGraphs = new java.util.ArrayList<>();
     }
 }

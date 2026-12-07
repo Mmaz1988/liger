@@ -207,7 +207,7 @@ public class LigerController {
      *  Extracted so {@code /apply_rules_to_batch} is literally N of these rather than a
      *  parallel implementation returning less. It used to return ONE annotation per
      *  sentence with every analysis's meaning constructors concatenated, no
-     *  {@code structureJson} at all, no {@code structureVariants} and only the first
+     *  {@code structureJson} at all and only the first
      *  analysis's graph -- which forced every consumer to compensate. See
      *  xleplusglue/docs/plans/SHARED_PIPELINE_PLAN.md, Stage 4 and invariant I6.
      */
@@ -770,36 +770,6 @@ public class LigerController {
         return count;
     }
 
-    private List<LinkedHashMap<String, Object>> toStructureVariants(Set<LinguisticStructure> branches) {
-        List<LinkedHashMap<String, Object>> variants = new ArrayList<>();
-        if (branches == null) {
-            return variants;
-        }
-
-        for (LinguisticStructure structure : branches) {
-            if (structure != null) {
-                variants.add(structure.toJson());
-            }
-        }
-
-        return variants;
-    }
-
-    private List<LigerWebGraph> toStructureVariantGraphs(Set<LinguisticStructure> branches) {
-        List<LigerWebGraph> variants = new ArrayList<>();
-        if (branches == null) {
-            return variants;
-        }
-
-        for (LinguisticStructure structure : branches) {
-            if (structure != null) {
-                variants.add(new LigerWebGraph(structure.constraints, structure.annotation));
-            }
-        }
-
-        return variants;
-    }
-
     @CrossOrigin
     @PostMapping(value = "/render_graph", produces = "application/json", consumes = "application/json")
     public LigerRuleAnnotation renderGraph(@RequestBody LigerStructureUploadRequest request) {
@@ -1334,7 +1304,7 @@ public class LigerController {
             long started = System.currentTimeMillis();
 
             // Exactly what /apply_rules_xle returns for this sentence -- one annotation
-            // per syntactic analysis, each with its own structureJson, structureVariants,
+            // per syntactic analysis, each with its own structureJson,
             // sentenceAnalysis, graph and meaning constructors. A batch endpoint is N
             // single calls with shared setup (the XLE parser and the rule list); it may
             // not return less. See SHARED_PIPELINE_PLAN.md invariant I6.

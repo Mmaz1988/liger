@@ -13,7 +13,6 @@ public class LigerSolutionAnnotation {
     public String meaningConstructors;
     public int numberOfMCsets;
     public GrammarAxioms axioms;
-    public List<LinkedHashMap<String, Object>> structureVariants;
     public List<LigerSequencePartResult> sequenceParts;
     public List<LigerSequenceAssemblyResponse.Provenance> provenance;
     public SentenceAnalysis sentenceAnalysis;
@@ -33,7 +32,6 @@ public class LigerSolutionAnnotation {
         this.meaningConstructors = meaningConstructors;
         this.numberOfMCsets = numberOfMCsets;
         this.axioms = axioms;
-        this.structureVariants = new java.util.ArrayList<>();
         this.sequenceParts = new java.util.ArrayList<>();
         this.provenance = new java.util.ArrayList<>();
     }
