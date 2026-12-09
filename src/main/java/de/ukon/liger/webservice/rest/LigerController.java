@@ -464,16 +464,8 @@ public class LigerController {
                     && sentenceIndex < request.parsedSentences.size()
                     && request.parsedSentences.get(sentenceIndex) != null
                     && !request.parsedSentences.get(sentenceIndex).isEmpty();
-            boolean suppliedLastSentence = !suppliedThisSentence
-                    && sentenceIndex == request.sentences.size() - 1
-                    && request.parsedLastSentence != null
-                    && !request.parsedLastSentence.isEmpty();
             if (suppliedThisSentence) {
                 parsed = request.parsedSentences.get(sentenceIndex).stream()
-                        .map(LinguisticStructure::parseFromJson)
-                        .toList();
-            } else if (suppliedLastSentence) {
-                parsed = request.parsedLastSentence.stream()
                         .map(LinguisticStructure::parseFromJson)
                         .toList();
             } else {
@@ -505,7 +497,7 @@ public class LigerController {
             // as /apply_rules_xle makes it a solution of its own, so a sentence parsed here and
             // the same sentence's solutions supplied are numbered alike.
             List<SequenceCandidate> candidates = new ArrayList<>();
-            if (suppliedThisSentence || suppliedLastSentence) {
+            if (suppliedThisSentence) {
                 // The client has already parsed and rewritten the current
                 // sentence through /apply_rules_xle. Reuse those structures;
                 // applying the base rule set again would duplicate work and
