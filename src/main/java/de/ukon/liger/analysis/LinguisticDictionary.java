@@ -21,7 +21,6 @@
 
 package de.ukon.liger.analysis;
 
-import com.google.gson.Gson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -92,19 +91,6 @@ public class LinguisticDictionary {
         text2Dict(Paths.get(path_to_txt + file_name)).forEach((dict, labels) -> out.put(dict, new HashMap<>(labels)));
         return out;
     }
-
-
-    public static void write2json(HashMap<String, HashMap<String, ArrayList<String>>> future_verbs) {
-        String outpath = "C:\\Users\\User\\Documents\\Uni\\HiWi-Java\\future_map.json";
-        // Instantiate a new Gson instance.
-        Gson gson = new Gson();
-        try (FileWriter writer = new FileWriter(outpath)) {
-            gson.toJson(future_verbs, writer);
-        } catch (Exception e) {
-            LOGGER.error("Something went wrong while writing to Json");
-        }
-    }
-
 }
 
 
