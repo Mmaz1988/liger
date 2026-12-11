@@ -21,18 +21,18 @@ If not, please visit http://www.gnu.org/licenses/ for more information.
 
 # Running from Jar file
 
-- Download the Jar file from: [.jar](https://cloud.uni-konstanz.de/index.php/s/4QXWfHMo3xCARM4)
+- Build the jar with `mvn package` (it lands in `target/liger-<version>.jar`; xleplusglue ships it as `jars/liger.jar`)
 - Download the resources folder from this repository
 
 Now you're ready to execute the jar file by navigating to the folder containing the jar file in the shell/terminal and executing the following command(replace path\to\resources with the path to the copy of resources stored on your computer):
 ```
-java -jar syntax-annotator-glue-0.0.1-SNAPSHOT.jar -res path/to/resources/
+java -jar liger-<version>.jar -res path/to/resources/
 ```
 
 To use the micro-service version with the web interface use the "-web" command line argument like so: 
 
 ```
-java -jar syntax-annotator-glue-0.0.1-SNAPSHOT.jar -res path/to/resources/ -web
+java -jar liger-<version>.jar -res path/to/resources/ -web
 ```
 
 # Command line arguments 
