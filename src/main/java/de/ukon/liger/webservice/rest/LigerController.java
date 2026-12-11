@@ -1285,8 +1285,7 @@ public class LigerController {
         reportBuilder.append(System.lineSeparator());
         reportBuilder.append("ID:     Applied rules:     Added facts:     No of solutions:     No of meaning constructor sets:\n");
 
-        List<String> keys = new ArrayList<>(request.sentences.keySet());
-        keys.sort(Comparator.comparingInt(key -> Integer.parseInt(key.replaceAll("\\D", ""))));
+        List<String> keys = sortedBatchKeys(request.sentences.keySet());
 
         LOGGER.info("Batch of " + keys.size() + " sentence(s)");
         LinkedHashMap<String, Long> timingsMs = new LinkedHashMap<>();
@@ -1352,20 +1351,7 @@ public class LigerController {
         reportBuilder.append(System.lineSeparator());
         reportBuilder.append("ID:     No of meaning constructors:\n");
 
-        List<String> keys = new ArrayList<>(request.sentences.keySet());
-
-        //sort keys by string final number
-        keys.sort(new Comparator<String>() {
-            @Override
-            public int compare(String s1, String s2) {
-                // Extract the numbers from the end of the strings
-                int num1 = Integer.parseInt(s1.replaceAll("\\D", ""));
-                int num2 = Integer.parseInt(s2.replaceAll("\\D", ""));
-
-                // Compare the numbers
-                return Integer.compare(num1, num2);
-            }
-        });
+        List<String> keys = sortedBatchKeys(request.sentences.keySet());
 
         GlueSemantics sem = new GlueSemantics();
 
@@ -1634,4 +1620,19 @@ public class LigerController {
         return appliedRulesGraph;
     }
 
+
+    /** A batch's sentence ids in the order of the number in them (S2 before S10). */
+    private static List<String> sortedBatchKeys(java.util.Set<String> ids) {
+        List<String> keys = new ArrayList<>(ids);
+        keys.sort(Comparator.comparingInt(LigerController::batchKeyNumber));
+        return keys;
+    }
+
+    private static int batchKeyNumber(String id) {
+        String digits = id.replaceAll("\\D", "");
+        if (digits.isEmpty()) {
+            throw new IllegalArgumentException("Batch sentence id without a number: " + id);
+        }
+        return Integer.parseInt(digits);
+    }
 }

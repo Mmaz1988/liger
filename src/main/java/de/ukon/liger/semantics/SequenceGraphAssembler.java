@@ -48,40 +48,20 @@ public final class SequenceGraphAssembler {
      * This makes sequence+sentence produce the same keys as merging all sentences at once.
      */
     public static Fstructure assemble(List<? extends LinguisticStructure> structures) {
-        List<Part> parts = new ArrayList<>();
-        int nextPartIndex = 0;
-        for (int i = 0; structures != null && i < structures.size(); i++) {
-            LinguisticStructure structure = structures.get(i);
-            int existingParts = countProvenanceParts(structure);
-            if (existingParts > 0) {
-                parts.add(new Part(null, null, null, null, structure));
-                nextPartIndex += existingParts;
-                continue;
-            }
-            String key = "S" + nextPartIndex++;
-            parts.add(new Part(null, key, key, null, structure));
-        }
-        return assembleDetailed(parts).structure();
-    }
-
-    /** How many original sentences a structure already carries provenance for. Zero for a
-     *  freshly parsed sentence, N for a sequence previously assembled from N of them. */
-    private static int countProvenanceParts(LinguisticStructure structure) {
-        if (structure == null || structure.annotation == null) {
-            return 0;
-        }
-        return (int) structure.annotation.stream()
-                .filter(constraint -> constraint != null
-                        && "SOLUTION-KEY".equals(constraint.getRelationLabel()))
-                .count();
-    }
-
-    public static AssemblyResult assembleDetailed(List<Part> parts) {
-        List<? extends LinguisticStructure> structures = parts == null
-                ? Collections.emptyList()
-                : parts.stream().map(Part::structure).toList();
         if (structures == null || structures.isEmpty()) {
             throw new IllegalArgumentException("At least one structure is required");
+        }
+        // Each part's key, or null for a part that is itself a sequence (its parts keep theirs).
+        List<String> keys = new ArrayList<>();
+        int nextPartIndex = 0;
+        for (LinguisticStructure structure : structures) {
+            int existingParts = countProvenanceParts(structure);
+            if (existingParts > 0) {
+                keys.add(null);
+                nextPartIndex += existingParts;
+            } else {
+                keys.add("S" + nextPartIndex++);
+            }
         }
 
         ChoiceSpace choiceSpace = new ChoiceSpace();
@@ -127,51 +107,40 @@ public final class SequenceGraphAssembler {
         // A session parses with one parser (UD_PARSING_PLAN.md): a sequence of UD parts is UD.
         result.syntaxType = structures.stream().filter(Objects::nonNull)
                 .map(structure -> structure.syntaxType).filter(Objects::nonNull).findFirst().orElse(null);
-        List<PartProvenance> provenance = new ArrayList<>();
-        LinkedHashMap<String, String> rebasedIds = new LinkedHashMap<>();
         int presentIndex = 0;
-        for (int i = 0; i < parts.size(); i++) {
-            Part part = parts.get(i);
-            if (part.structure() == null) {
+        for (int i = 0; i < structures.size(); i++) {
+            if (structures.get(i) == null) {
                 continue;
             }
-            Map<String, String> idMap = sequence.idMaps().get(presentIndex);
-            String root = sequence.roots().size() > presentIndex ? sequence.roots().get(presentIndex) : null;
-            LinkedHashMap<String, String> orderedMap = new LinkedHashMap<>(idMap);
-            for (Map.Entry<String, String> entry : orderedMap.entrySet()) {
-                rebasedIds.put(i + ":" + entry.getKey(), entry.getValue());
-            }
-            PartProvenance source = new PartProvenance(i, part.sentenceId(), part.syntaxVariantId(),
-                    part.solutionKey(), part.side(), root, orderedMap);
-            provenance.add(source);
-            addProvenance(annotations, choiceSpace.rootChoice, root, source);
+            String root = roots.size() > presentIndex ? roots.get(presentIndex) : null;
+            addProvenance(annotations, choiceSpace.rootChoice, root, keys.get(i));
             presentIndex++;
         }
-        return new AssemblyResult(result, provenance, rebasedIds);
+        return result;
+    }
+
+    /** How many original sentences a structure already carries provenance for. Zero for a
+     *  freshly parsed sentence, N for a sequence previously assembled from N of them. */
+    private static int countProvenanceParts(LinguisticStructure structure) {
+        if (structure == null || structure.annotation == null) {
+            return 0;
+        }
+        return (int) structure.annotation.stream()
+                .filter(constraint -> constraint != null
+                        && "SOLUTION-KEY".equals(constraint.getRelationLabel()))
+                .count();
     }
 
     private record RebasedSequence(List<GraphConstraint> constraints,
                                    List<GraphConstraint> annotations,
-                                   List<String> roots,
-                                   List<Map<String, String>> idMaps) {
+                                   List<String> roots) {
     }
-
-    public record Part(String sentenceId, String syntaxVariantId, String solutionKey,
-                       String side, LinguisticStructure structure) {}
-
-    public record PartProvenance(int sourceIndex, String sentenceId, String syntaxVariantId,
-                                 String solutionKey, String side, String rootId,
-                                 LinkedHashMap<String, String> rebasedIds) {}
-
-    public record AssemblyResult(Fstructure structure, List<PartProvenance> provenance,
-                                 LinkedHashMap<String, String> rebasedIds) {}
 
     private static RebasedSequence rebaseSequence(
             List<? extends LinguisticStructure> structures) {
         List<GraphConstraint> constraints = new ArrayList<>();
         List<GraphConstraint> annotations = new ArrayList<>();
         List<String> roots = new ArrayList<>();
-        List<Map<String, String>> idMaps = new ArrayList<>();
         int synNext = 0;
         // Token character offsets are rebased like SYN-IDs: each part's offsets are relative to
         // its own plain text, so they are shifted by the length of everything before it plus the
@@ -199,12 +168,10 @@ public final class SequenceGraphAssembler {
                     ? annotationMin
                     : annotationMin < 0 ? constraintMin : Math.min(constraintMin, annotationMin);
             int sentenceMax = Math.max(maxIndexedId(originalConstraints), maxIndexedId(originalAnnotations));
-            CopyResult copyResult = copyAndRebase(originalAll, nodeOffsets, usedNodeIds, structureIndex);
-            List<GraphConstraint> copied = copyResult.constraints();
+            List<GraphConstraint> copied = copyAndRebase(originalAll, nodeOffsets, usedNodeIds, structureIndex);
             for (GraphConstraint constraint : copied) {
                 constraint.setReading(rebaseReading(constraint.getReading(), structureIndex));
             }
-            idMaps.add(copyResult.idMap());
             int synShift = sentenceMax < 0 || synNext == 0 ? 0 : synNext - sentenceMin;
             for (int i = 0; i < copied.size(); i++) {
                 GraphConstraint constraint = copied.get(i);
@@ -246,12 +213,10 @@ public final class SequenceGraphAssembler {
                 synNext = Math.max(synNext, synShift + sentenceMax + 1);
             }
         }
-        return new RebasedSequence(constraints, annotations, roots, idMaps);
+        return new RebasedSequence(constraints, annotations, roots);
     }
 
-    private record CopyResult(List<GraphConstraint> constraints, Map<String, String> idMap) {}
-
-    private static CopyResult copyAndRebase(List<GraphConstraint> source,
+    private static List<GraphConstraint> copyAndRebase(List<GraphConstraint> source,
                                             Map<String, Integer> offsets,
                                             Set<String> usedNodeIds,
                                             int partIndex) {
@@ -304,7 +269,7 @@ public final class SequenceGraphAssembler {
             }
             result.add(copy);
         }
-        return new CopyResult(result, idMap);
+        return result;
     }
 
     private static Set<ChoiceVar> rebaseReading(Set<ChoiceVar> reading, int partIndex) {
@@ -440,14 +405,14 @@ public final class SequenceGraphAssembler {
         return result;
     }
 
+    /** A freshly parsed part's key on its root; a part that is a sequence (key null) keeps its parts'. */
     private static void addProvenance(List<GraphConstraint> annotations, Set<ChoiceVar> reading,
-                                      String root, PartProvenance provenance) {
+                                      String root, String key) {
         if (root == null) {
             return;
         }
-        addMetadata(annotations, reading, root, "SENTENCE-ID", provenance.sentenceId());
-        addMetadata(annotations, reading, root, "SYNTAX-VARIANT-ID", provenance.syntaxVariantId());
-        addMetadata(annotations, reading, root, "SOLUTION-KEY", provenance.solutionKey());
+        addMetadata(annotations, reading, root, "SYNTAX-VARIANT-ID", key);
+        addMetadata(annotations, reading, root, "SOLUTION-KEY", key);
     }
 
     private static void addMetadata(List<GraphConstraint> annotations, Set<ChoiceVar> reading,
