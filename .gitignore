@@ -33,7 +33,13 @@ build/
 .vscode/
 
 ### PATH FILE ###
-./liger_resources/xle_paths.txt
+/liger_resources/xle_paths.txt
+
+### Runtime output and local links ###
+/liger_resources/tmp/
+*.jar.log
+/liger_resources/boxer
+/testsuites
 
 ### Shared grammar tree ###
 /grammars/
