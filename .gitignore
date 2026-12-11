@@ -48,3 +48,5 @@ build/
 ### Agents and plans
 *.md
 !**./docs/*
+# grammar store copies written by /use_stored_grammar
+grammar_store_cache/

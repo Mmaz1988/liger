@@ -45,6 +45,7 @@ import de.ukon.liger.syntax.GraphConstraint;
 import de.ukon.liger.syntax.LinguisticStructure;
 import de.ukon.liger.syntax.NodeIdPolicy;
 import de.ukon.liger.syntax.xle.XLEoperator;
+import de.ukon.liger.utilities.GrammarStoreMaterializer;
 import de.ukon.liger.utilities.PathVariables;
 import de.ukon.liger.utilities.VariableHandler;
 import de.ukon.liger.utilities.XLEStarter;
@@ -1428,6 +1429,38 @@ public class LigerController {
 
     }
 
+
+    private final GrammarStoreMaterializer grammarStore = new GrammarStoreMaterializer(
+            GrammarStoreMaterializer.defaultApi(), GrammarStoreMaterializer.defaultCacheRoot());
+
+    /**
+     * Loads a grammar from a Redis grammar store (xleplusglue's GRAMMAR_STORE_PLAN.md): the
+     * store's current revision is written under ./grammar_store_cache/ and the grammar is
+     * then changed to as /change_grammar does. The response names the written path, which is
+     * the grammar path from here on, and the revision it holds.
+     */
+    @CrossOrigin
+    @PostMapping(value = "/use_stored_grammar", produces = "application/json", consumes = "application/json")
+    public LigerStoredGrammar useStoredGrammar(@RequestBody LigerStoredGrammarRequest request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No store or path given");
+        }
+        GrammarStoreMaterializer.Result result;
+        try {
+            XLEStarter starter = new XLEStarter();
+            result = grammarStore.materialize(request.store, request.path, starter.grammarPath);
+            starter.updateGrammarPath(result.grammar());
+            starter.generateXLEStarterFile();
+        } catch (GrammarStoreMaterializer.StoreException e) {
+            throw new ResponseStatusException(e.notFound ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST,
+                    e.getMessage(), e);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage(), e);
+        }
+        LOGGER.info("Changed grammar to " + result.grammar() + " (store " + result.store()
+                + " r" + result.revision() + ").");
+        return new LigerStoredGrammar(result.grammar(), result.store(), result.revision());
+    }
 
     @CrossOrigin
     //(origins = "http://localhost:63342")
