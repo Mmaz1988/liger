@@ -1435,9 +1435,11 @@ public class LigerController {
 
     /**
      * Loads a grammar from a Redis grammar store (xleplusglue's GRAMMAR_STORE_PLAN.md): the
-     * store's current revision is written under ./grammar_store_cache/ and the grammar is
-     * then changed to as /change_grammar does. The response names the written path, which is
-     * the grammar path from here on, and the revision it holds.
+     * store revision asked for (or the current one) is pinned in the store's history, written
+     * under ./grammar_store_cache/ and the grammar is then changed to as /change_grammar does.
+     * The response names the written path, which is the grammar path from here on, and the
+     * revision it holds. 410 when the revision asked for has left the history: the caller
+     * decides whether to load the current one instead.
      */
     @CrossOrigin
     @PostMapping(value = "/use_stored_grammar", produces = "application/json", consumes = "application/json")
@@ -1448,20 +1450,25 @@ public class LigerController {
         GrammarStoreMaterializer.Result result;
         try {
             XLEStarter starter = new XLEStarter();
-            result = grammarStore.materialize(request.store, request.path, starter.grammarPath);
+            result = grammarStore.materialize(request.store, request.path, request.revision, starter.grammarPath);
             starter.updateGrammarPath(result.grammar());
             starter.generateXLEStarterFile();
         } catch (GrammarStoreMaterializer.StoreException e) {
             LOGGER.warning("use_stored_grammar: " + e.getMessage());
-            throw new ResponseStatusException(e.notFound ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST,
-                    e.getMessage(), e);
+            HttpStatus status = switch (e.kind) {
+                case NOT_FOUND -> HttpStatus.NOT_FOUND;
+                case GONE -> HttpStatus.GONE;
+                default -> HttpStatus.BAD_REQUEST;
+            };
+            throw new ResponseStatusException(status, e.getMessage(), e);
         } catch (IOException e) {
             LOGGER.warning("use_stored_grammar: " + e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage(), e);
         }
         LOGGER.info("Changed grammar to " + result.grammar() + " (store " + result.store()
                 + " r" + result.revision() + ").");
-        return new LigerStoredGrammar(result.grammar(), result.store(), result.revision());
+        return new LigerStoredGrammar(result.grammar(), result.store(), result.revision(),
+                result.currentRevision());
     }
 
     @CrossOrigin

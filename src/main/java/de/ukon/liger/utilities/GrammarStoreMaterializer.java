@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HexFormat;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -64,15 +63,17 @@ public class GrammarStoreMaterializer {
         return Paths.get(".", "grammar_store_cache");
     }
 
-    public record Result(String grammar, String store, long revision, boolean reused) {
+    public record Result(String grammar, String store, long revision, long currentRevision, boolean reused) {
     }
 
     public static class StoreException extends RuntimeException {
-        public final boolean notFound;
+        public enum Kind { BAD_REQUEST, NOT_FOUND, GONE }
 
-        StoreException(String message, boolean notFound) {
+        public final Kind kind;
+
+        StoreException(String message, Kind kind) {
             super(message);
-            this.notFound = notFound;
+            this.kind = kind;
         }
     }
 
@@ -90,59 +91,63 @@ public class GrammarStoreMaterializer {
     }
 
     /**
-     * Writes the store's current revision to disk (unless it is there already) and returns
-     * the path of {@code grammarPath} inside it. {@code activeGrammar} (the grammar XLE has
-     * loaded now; may be null) keeps its revision folder from being pruned.
+     * Writes a store revision to disk (unless it is there already) and returns the path of
+     * {@code grammarPath} inside it. {@code revision} null means the current one; a given
+     * revision must still be in the store's history (else a GONE StoreException). Either way
+     * the revision is pinned in that history first, so a session that records it can be
+     * restored. {@code activeGrammar} (the grammar XLE has loaded now; may be null) keeps
+     * its revision folder from being pruned.
      */
-    public synchronized Result materialize(String store, String grammarPath, String activeGrammar)
-            throws IOException {
+    public synchronized Result materialize(String store, String grammarPath, Long revision,
+                                           String activeGrammar) throws IOException {
         if (store == null || !STORE_NAME.matcher(store).matches()) {
-            throw new StoreException("Not a store name: " + store, false);
+            throw new StoreException("Not a store name: " + store, StoreException.Kind.BAD_REQUEST);
         }
         String relative = checkRelative(grammarPath);
 
-        JsonNode manifest = get("/grammar_store/" + encode(store) + "/manifest");
-        long revision = manifest.path("revision").asLong(0);
-        JsonNode files = manifest.path("files");
-        List<String> live = new ArrayList<>();
-        for (Iterator<Map.Entry<String, JsonNode>> it = files.fields(); it.hasNext(); ) {
-            Map.Entry<String, JsonNode> entry = it.next();
-            if (!entry.getValue().path("deleted").asBoolean(false)) {
-                live.add(entry.getKey());
-            }
+        Map<String, Object> pin = new java.util.HashMap<>();
+        if (revision != null) {
+            pin.put("revision", revision);
         }
-        if (!live.contains(relative)) {
-            throw new StoreException("The store '" + store + "' has no file " + relative
-                    + (revision == 0 ? " (the store is empty)" : ""), true);
+        JsonNode snapshot = post("/grammar_store/" + encode(store) + "/snapshot", pin);
+        long pinned = snapshot.path("revision").asLong(0);
+        long current = snapshot.path("currentRevision").asLong(pinned);
+        JsonNode files = snapshot.path("files");
+        List<String> paths = new ArrayList<>();
+        files.fieldNames().forEachRemaining(paths::add);
+        if (!paths.contains(relative)) {
+            throw new StoreException("The store '" + store + "' has no file " + relative + " at r" + pinned
+                    + (paths.isEmpty() ? " (the store is empty)" : ""), StoreException.Kind.NOT_FOUND);
         }
 
         Path storeDir = cacheRoot.resolve(store);
-        Path target = storeDir.resolve("r" + revision);
+        Path target = storeDir.resolve("r" + pinned);
         boolean reused = Files.isDirectory(target);
         if (!reused) {
-            write(store, files, live, storeDir, target);
+            write(store, pinned, files, paths, storeDir, target);
             prune(storeDir, activeGrammar);
         }
         Path grammar = target.resolve(relative);
-        LOGGER.info((reused ? "Reusing" : "Wrote") + " grammar store '" + store + "' r" + revision
-                + " at " + target);
-        return new Result(spell(grammar), store, revision, reused);
+        LOGGER.info((reused ? "Reusing" : "Wrote") + " grammar store '" + store + "' r" + pinned
+                + " (current r" + current + ") at " + target);
+        return new Result(spell(grammar), store, pinned, current, reused);
     }
 
-    private void write(String store, JsonNode files, List<String> live, Path storeDir, Path target)
-            throws IOException {
+    private void write(String store, long revision, JsonNode files, List<String> live, Path storeDir,
+                       Path target) throws IOException {
         Files.createDirectories(storeDir);
         Path temp = storeDir.resolve(".writing-" + UUID.randomUUID());
         try {
             JsonNode contents = post("/grammar_store/" + encode(store) + "/read",
-                    Map.of("paths", live)).path("files");
+                    Map.of("paths", live, "revision", revision)).path("files");
             // Both sides normalized: the default cache root is "./grammar_store_cache", and
             // normalize() drops that "." from the file but not from an unnormalized temp.
             Path base = temp.toAbsolutePath().normalize();
             for (String path : live) {
                 Path file = base.resolve(checkRelative(path)).normalize();
                 if (!file.startsWith(base)) {
-                    throw new StoreException("Refusing a store path outside the store: " + path, false);
+                    throw new StoreException("Refusing a store path outside the store: " + path,
+                            StoreException.Kind.BAD_REQUEST);
                 }
                 JsonNode stored = contents.path(path);
                 byte[] data;
@@ -153,12 +158,12 @@ public class GrammarStoreMaterializer {
                 } else {
                     // Deleted between the manifest and the read: the next request sees a newer revision.
                     throw new StoreException("The store changed while it was being read (" + path
-                            + "); try again", false);
+                            + "); try again", StoreException.Kind.BAD_REQUEST);
                 }
                 String expected = files.path(path).path("sha256").asText();
                 if (!expected.equals(sha256(data))) {
                     throw new StoreException("The store changed while it was being read (" + path
-                            + "); try again", false);
+                            + "); try again", StoreException.Kind.BAD_REQUEST);
                 }
                 Files.createDirectories(file.getParent());
                 Files.write(file, data);
@@ -203,11 +208,11 @@ public class GrammarStoreMaterializer {
 
     private static String checkRelative(String path) {
         if (path == null || path.isBlank() || path.startsWith("/") || path.contains("\\")) {
-            throw new StoreException("Not a store path: " + path, false);
+            throw new StoreException("Not a store path: " + path, StoreException.Kind.BAD_REQUEST);
         }
         for (String part : path.split("/")) {
             if (part.isEmpty() || part.equals(".") || part.equals("..")) {
-                throw new StoreException("Not a store path: " + path, false);
+                throw new StoreException("Not a store path: " + path, StoreException.Kind.BAD_REQUEST);
             }
         }
         return path;
@@ -217,10 +222,6 @@ public class GrammarStoreMaterializer {
     private static String spell(Path path) {
         String s = path.normalize().toString();
         return path.isAbsolute() || s.startsWith(".") ? s : "./" + s;
-    }
-
-    private JsonNode get(String path) throws IOException {
-        return send(HttpRequest.newBuilder(URI.create(api + path)).GET());
     }
 
     private JsonNode post(String path, Object body) throws IOException {
@@ -241,8 +242,13 @@ public class GrammarStoreMaterializer {
             throw new IOException("Cannot reach the grammar store at " + api + ": " + e.getMessage(), e);
         }
         if (response.statusCode() != 200) {
-            throw new StoreException("Grammar store answered " + response.statusCode() + ": "
-                    + new String(response.body(), StandardCharsets.UTF_8), response.statusCode() == 404);
+            String body = new String(response.body(), StandardCharsets.UTF_8);
+            StoreException.Kind kind = switch (response.statusCode()) {
+                case 404 -> StoreException.Kind.NOT_FOUND;
+                case 410 -> StoreException.Kind.GONE;
+                default -> StoreException.Kind.BAD_REQUEST;
+            };
+            throw new StoreException("Grammar store answered " + response.statusCode() + ": " + body, kind);
         }
         return mapper.readTree(response.body());
     }

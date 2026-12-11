@@ -32,6 +32,8 @@ public class GrammarStoreMaterializerTest {
     /** path -> bytes, the store's content; revision bumps on every change. */
     private final Map<String, byte[]> files = new LinkedHashMap<>();
     private long revision;
+    /** revision -> the files as they were, for each pinned revision. */
+    private final Map<Long, Map<String, byte[]>> history = new LinkedHashMap<>();
     /** Served by /read in place of the real content of this path, to fake a race. */
     private String corruptOnRead;
     private int reads;
@@ -39,11 +41,23 @@ public class GrammarStoreMaterializerTest {
     @BeforeEach
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/grammar_store/grammars/manifest", exchange -> {
+        server.createContext("/grammar_store/grammars/snapshot", exchange -> {
+            Map<?, ?> body = mapper.readValue(exchange.getRequestBody(), Map.class);
+            Object asked = body.get("revision");
+            long pinned = asked == null ? revision : ((Number) asked).longValue();
+            if (pinned == revision) {
+                history.putIfAbsent(pinned, new LinkedHashMap<>(files));
+            } else if (!history.containsKey(pinned)) {
+                byte[] gone = "{\"detail\":\"not in the history\"}".getBytes();
+                exchange.sendResponseHeaders(410, gone.length);
+                exchange.getResponseBody().write(gone);
+                exchange.close();
+                return;
+            }
             Map<String, Object> entries = new LinkedHashMap<>();
-            files.forEach((p, data) -> entries.put(p, Map.of("sha256", GrammarStoreMaterializer.sha256(data))));
-            entries.put("gone.lfg", Map.of("deleted", true, "revision", 1));
-            respond(exchange, Map.of("revision", revision, "files", entries));
+            history.get(pinned).forEach((p, data) ->
+                    entries.put(p, Map.of("sha256", GrammarStoreMaterializer.sha256(data))));
+            respond(exchange, Map.of("revision", pinned, "currentRevision", revision, "files", entries));
         });
         server.createContext("/grammar_store/grammars/read", exchange -> {
             reads++;
@@ -56,9 +70,10 @@ public class GrammarStoreMaterializerTest {
                 return;
             }
             Map<?, ?> body = mapper.readValue(exchange.getRequestBody(), Map.class);
+            Map<String, byte[]> at = history.get(((Number) body.get("revision")).longValue());
             Map<String, Object> out = new LinkedHashMap<>();
             for (Object p : (List<?>) body.get("paths")) {
-                byte[] data = p.equals(corruptOnRead) ? "other".getBytes() : files.get(p);
+                byte[] data = p.equals(corruptOnRead) ? "other".getBytes() : at.get(p);
                 boolean text = data.length == 0 || data[0] != 0;
                 out.put((String) p, text ? Map.of("text", new String(data, StandardCharsets.UTF_8))
                         : Map.of("base64", Base64.getEncoder().encodeToString(data)));
@@ -100,7 +115,7 @@ public class GrammarStoreMaterializerTest {
         files.put("dev/g/tok.fst", new byte[]{0, 1, 2, (byte) 255});
         revision++;
 
-        GrammarStoreMaterializer.Result result = materializer().materialize("grammars", "dev/g/main.lfg.glue", null);
+        GrammarStoreMaterializer.Result result = materializer().materialize("grammars", "dev/g/main.lfg.glue", null, null);
 
         Path root = dir.resolve("cache/grammars/r4");
         assertEquals(dir.resolve("./cache/grammars/r4/dev/g/main.lfg.glue").normalize().toString(),
@@ -110,19 +125,18 @@ public class GrammarStoreMaterializerTest {
         assertEquals("LEX\n", Files.readString(root.resolve("dev/g/lexica/lex.lfg.glue")));
         assertEquals("semantics: []\n", Files.readString(root.resolve("dev/g/liger/g.liger.yaml")));
         assertArrayEquals(new byte[]{0, 1, 2, (byte) 255}, Files.readAllBytes(root.resolve("dev/g/tok.fst")));
-        assertFalse(Files.exists(root.resolve("gone.lfg")), "tombstones are not written");
     }
 
     @Test
     void reusesARevisionAlreadyOnDisk() throws IOException {
         put("a/main.lfg", "A");
         GrammarStoreMaterializer m = materializer();
-        m.materialize("grammars", "a/main.lfg", null);
-        GrammarStoreMaterializer.Result again = m.materialize("grammars", "a/main.lfg", null);
+        m.materialize("grammars", "a/main.lfg", null, null);
+        GrammarStoreMaterializer.Result again = m.materialize("grammars", "a/main.lfg", null, null);
         assertTrue(again.reused());
         assertEquals(1, reads, "the store is read once per revision");
         put("a/main.lfg", "A2");
-        GrammarStoreMaterializer.Result next = m.materialize("grammars", "a/main.lfg", null);
+        GrammarStoreMaterializer.Result next = m.materialize("grammars", "a/main.lfg", null, null);
         assertEquals(2, next.revision());
         assertEquals("A2", Files.readString(Path.of(next.grammar())));
     }
@@ -133,7 +147,7 @@ public class GrammarStoreMaterializerTest {
         put("a/other.lfg", "B");
         corruptOnRead = "a/other.lfg";
         GrammarStoreMaterializer.StoreException e = assertThrows(GrammarStoreMaterializer.StoreException.class,
-                () -> materializer().materialize("grammars", "a/main.lfg", null));
+                () -> materializer().materialize("grammars", "a/main.lfg", null, null));
         assertTrue(e.getMessage().contains("changed while it was being read"), e.getMessage());
         try (Stream<Path> left = Files.list(dir.resolve("cache/grammars"))) {
             assertEquals(List.of(), left.toList(), "no revision folder and no temp folder");
@@ -145,27 +159,45 @@ public class GrammarStoreMaterializerTest {
         put("a/main.lfg", "A");
         GrammarStoreMaterializer m = materializer();
         GrammarStoreMaterializer.StoreException missing = assertThrows(GrammarStoreMaterializer.StoreException.class,
-                () -> m.materialize("grammars", "a/none.lfg", null));
-        assertTrue(missing.notFound);
-        assertThrows(GrammarStoreMaterializer.StoreException.class, () -> m.materialize("grammars", "gone.lfg", null));
+                () -> m.materialize("grammars", "a/none.lfg", null, null));
+        assertEquals(GrammarStoreMaterializer.StoreException.Kind.NOT_FOUND, missing.kind);
         for (String bad : new String[]{"../x.lfg", "/etc/passwd", "a//b.lfg", "a/./b.lfg", ""}) {
-            assertThrows(GrammarStoreMaterializer.StoreException.class, () -> m.materialize("grammars", bad, null), bad);
+            assertThrows(GrammarStoreMaterializer.StoreException.class, () -> m.materialize("grammars", bad, null, null), bad);
         }
-        assertThrows(GrammarStoreMaterializer.StoreException.class, () -> m.materialize("../x", "a/main.lfg", null));
+        assertThrows(GrammarStoreMaterializer.StoreException.class, () -> m.materialize("../x", "a/main.lfg", null, null));
     }
 
     @Test
     void prunesOldRevisionsButNotTheActiveOne() throws IOException {
         GrammarStoreMaterializer m = materializer();
         put("a/main.lfg", "v1");
-        String first = m.materialize("grammars", "a/main.lfg", null).grammar();
+        String first = m.materialize("grammars", "a/main.lfg", null, null).grammar();
         for (int i = 2; i <= 8; i++) {
             put("a/main.lfg", "v" + i);
-            m.materialize("grammars", "a/main.lfg", first);
+            m.materialize("grammars", "a/main.lfg", null, first);
         }
         try (Stream<Path> left = Files.list(dir.resolve("cache/grammars"))) {
             assertEquals(List.of("r1", "r4", "r5", "r6", "r7", "r8"),
                     left.map(p -> p.getFileName().toString()).sorted().toList());
         }
+    }
+
+    @Test
+    void anOlderRevisionIsRestoredWhileTheHistoryHasIt() throws IOException {
+        GrammarStoreMaterializer m = materializer();
+        put("a/main.lfg", "used");
+        GrammarStoreMaterializer.Result used = m.materialize("grammars", "a/main.lfg", null, null);
+        put("a/main.lfg", "edited later");
+        put("a/new.lfg", "added later");
+
+        GrammarStoreMaterializer.Result restored = m.materialize("grammars", "a/main.lfg", used.revision(), null);
+        assertEquals(1, restored.revision());
+        assertEquals(3, restored.currentRevision());
+        assertEquals("used", Files.readString(Path.of(restored.grammar())));
+        assertFalse(Files.exists(Path.of(restored.grammar()).resolveSibling("new.lfg")));
+
+        GrammarStoreMaterializer.StoreException gone = assertThrows(GrammarStoreMaterializer.StoreException.class,
+                () -> m.materialize("grammars", "a/main.lfg", 2L, null));
+        assertEquals(GrammarStoreMaterializer.StoreException.Kind.GONE, gone.kind);
     }
 }
