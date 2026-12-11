@@ -1452,9 +1452,11 @@ public class LigerController {
             starter.updateGrammarPath(result.grammar());
             starter.generateXLEStarterFile();
         } catch (GrammarStoreMaterializer.StoreException e) {
+            LOGGER.warning("use_stored_grammar: " + e.getMessage());
             throw new ResponseStatusException(e.notFound ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST,
                     e.getMessage(), e);
         } catch (IOException e) {
+            LOGGER.warning("use_stored_grammar: " + e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage(), e);
         }
         LOGGER.info("Changed grammar to " + result.grammar() + " (store " + result.store()

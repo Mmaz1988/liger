@@ -78,7 +78,10 @@ public class GrammarStoreMaterializer {
 
     private final String api;
     private final Path cacheRoot;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    // HTTP/1.1: by default the client offers an h2c upgrade on plain http, and uvicorn (the
+    // Redis API) then reads the POST as having no body (422 "Field required").
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(10)).build();
     private final ObjectMapper mapper = new ObjectMapper();
 
     public GrammarStoreMaterializer(String api, Path cacheRoot) {
@@ -133,9 +136,12 @@ public class GrammarStoreMaterializer {
         try {
             JsonNode contents = post("/grammar_store/" + encode(store) + "/read",
                     Map.of("paths", live)).path("files");
+            // Both sides normalized: the default cache root is "./grammar_store_cache", and
+            // normalize() drops that "." from the file but not from an unnormalized temp.
+            Path base = temp.toAbsolutePath().normalize();
             for (String path : live) {
-                Path file = temp.resolve(checkRelative(path)).normalize();
-                if (!file.startsWith(temp)) {
+                Path file = base.resolve(checkRelative(path)).normalize();
+                if (!file.startsWith(base)) {
                     throw new StoreException("Refusing a store path outside the store: " + path, false);
                 }
                 JsonNode stored = contents.path(path);

@@ -47,6 +47,14 @@ public class GrammarStoreMaterializerTest {
         });
         server.createContext("/grammar_store/grammars/read", exchange -> {
             reads++;
+            if (exchange.getRequestHeaders().containsKey("Upgrade")) {
+                // What uvicorn does with an h2c upgrade offer: the body is lost.
+                byte[] refusal = "{\"detail\":\"Field required\"}".getBytes();
+                exchange.sendResponseHeaders(422, refusal.length);
+                exchange.getResponseBody().write(refusal);
+                exchange.close();
+                return;
+            }
             Map<?, ?> body = mapper.readValue(exchange.getRequestBody(), Map.class);
             Map<String, Object> out = new LinkedHashMap<>();
             for (Object p : (List<?>) body.get("paths")) {
@@ -80,7 +88,8 @@ public class GrammarStoreMaterializerTest {
     }
 
     private GrammarStoreMaterializer materializer() {
-        return new GrammarStoreMaterializer("http://127.0.0.1:" + server.getAddress().getPort(), dir.resolve("cache"));
+        // "./cache", unnormalized, like the default "./grammar_store_cache".
+        return new GrammarStoreMaterializer("http://127.0.0.1:" + server.getAddress().getPort(), dir.resolve("./cache"));
     }
 
     @Test
@@ -94,7 +103,8 @@ public class GrammarStoreMaterializerTest {
         GrammarStoreMaterializer.Result result = materializer().materialize("grammars", "dev/g/main.lfg.glue", null);
 
         Path root = dir.resolve("cache/grammars/r4");
-        assertEquals(root.resolve("dev/g/main.lfg.glue").normalize().toString(), result.grammar());
+        assertEquals(dir.resolve("./cache/grammars/r4/dev/g/main.lfg.glue").normalize().toString(),
+                Path.of(result.grammar()).normalize().toString());
         assertEquals(4, result.revision());
         assertFalse(result.reused());
         assertEquals("LEX\n", Files.readString(root.resolve("dev/g/lexica/lex.lfg.glue")));
