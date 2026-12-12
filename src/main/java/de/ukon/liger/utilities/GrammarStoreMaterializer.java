@@ -107,10 +107,25 @@ public class GrammarStoreMaterializer {
      */
     public synchronized Result materialize(String store, String grammarPath, Long revision,
                                            String activeGrammar) throws IOException {
+        return pinned(store, grammarPath, revision, activeGrammar, false);
+    }
+
+    /**
+     * As {@link #materialize}, for LiGER files that belong to no XLE grammar or are read again
+     * after a save: {@code path} may be a folder too (a UD model's, {@code ud/en}). The caller
+     * loads no grammar; {@code activeGrammar} is still the one XLE has.
+     */
+    public synchronized Result copyFiles(String store, String path, Long revision,
+                                         String activeGrammar) throws IOException {
+        return pinned(store, path, revision, activeGrammar, true);
+    }
+
+    private Result pinned(String store, String path, Long revision, String activeGrammar,
+                          boolean folderToo) throws IOException {
         if (store == null || !STORE_NAME.matcher(store).matches()) {
             throw new StoreException("Not a store name: " + store, StoreException.Kind.BAD_REQUEST);
         }
-        String relative = checkRelative(grammarPath);
+        String relative = checkRelative(path);
 
         Map<String, Object> pin = new java.util.HashMap<>();
         if (revision != null) {
@@ -119,7 +134,8 @@ public class GrammarStoreMaterializer {
         JsonNode snapshot = post("/grammar_store/" + encode(store) + "/snapshot", pin);
         long pinned = snapshot.path("revision").asLong(0);
         long current = snapshot.path("currentRevision").asLong(pinned);
-        return place(store, relative, snapshot.path("files"), pinned, current, pinned, false, activeGrammar);
+        return place(store, relative, folderToo, snapshot.path("files"), pinned, current, pinned, false,
+                activeGrammar);
     }
 
     /**
@@ -144,22 +160,24 @@ public class GrammarStoreMaterializer {
         long current = manifest.path("currentRevision").asLong(found);
         // The current revision may not be in the history, so its files are read as they are now;
         // write() compares every sha256, so a save in between is noticed.
-        return place(store, relative, manifest.path("files"), found, current, found == current ? null : found,
+        return place(store, relative, false, manifest.path("files"), found, current, found == current ? null : found,
                 true, activeGrammar);
     }
 
     /** Writes {@code revision} under the cache root unless it is there. {@code readAt}: the
-     *  revision /read is asked for, null for the store as it is now. */
-    private Result place(String store, String relative, JsonNode files, long revision, long current, Long readAt,
-                         boolean checkOnly, String activeGrammar) throws IOException {
+     *  revision /read is asked for, null for the store as it is now. {@code folderToo}: whether
+     *  {@code relative} may name a folder. */
+    private Result place(String store, String relative, boolean folderToo, JsonNode files, long revision,
+                         long current, Long readAt, boolean checkOnly, String activeGrammar) throws IOException {
         List<String> paths = new ArrayList<>();
         files.fields().forEachRemaining(entry -> {
             if (!entry.getValue().path("deleted").asBoolean(false)) {
                 paths.add(entry.getKey());
             }
         });
-        if (!paths.contains(relative)) {
-            throw new StoreException("The store '" + store + "' has no file " + relative + " at r" + revision
+        if (!paths.contains(relative)
+                && !(folderToo && paths.stream().anyMatch(p -> p.startsWith(relative + "/")))) {
+            throw new StoreException("The store '" + store + "' has no " + (folderToo ? "" : "file ") + relative + " at r" + revision
                     + (paths.isEmpty() ? " (the store is empty)" : ""), StoreException.Kind.NOT_FOUND);
         }
 

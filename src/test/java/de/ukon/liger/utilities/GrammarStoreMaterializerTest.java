@@ -200,6 +200,23 @@ public class GrammarStoreMaterializerTest {
     }
 
     @Test
+    void copiesAFolderThatIsNoGrammarAndPinsIt() throws IOException {
+        put("ud/en/liger/ud.liger.yaml", "semantics: []\n");
+        GrammarStoreMaterializer m = materializer();
+
+        GrammarStoreMaterializer.Result copy = m.copyFiles("grammars", "ud/en", null, null);
+
+        assertTrue(copy.grammar().endsWith("/grammars/r1/ud/en"), copy.grammar());
+        assertEquals("semantics: []\n", Files.readString(Path.of(copy.grammar(), "liger/ud.liger.yaml")));
+        assertTrue(history.containsKey(1L), "a session that records the revision can be restored");
+        assertTrue(m.copyFiles("grammars", "ud/en/liger/ud.liger.yaml", 1L, null).reused());
+        assertThrows(GrammarStoreMaterializer.StoreException.class,
+                () -> m.copyFiles("grammars", "ud/e", null, null), "a folder, not a prefix of one");
+        assertThrows(GrammarStoreMaterializer.StoreException.class,
+                () -> m.materialize("grammars", "ud/en", null, null), "a folder is no grammar to load");
+    }
+
+    @Test
     void anOlderRevisionIsRestoredWhileTheHistoryHasIt() throws IOException {
         GrammarStoreMaterializer m = materializer();
         put("a/main.lfg", "used");

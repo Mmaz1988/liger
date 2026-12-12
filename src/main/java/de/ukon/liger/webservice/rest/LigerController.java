@@ -1478,7 +1478,29 @@ public class LigerController {
                 result.currentRevision());
     }
 
-    /** A refusal by the grammar store (/use_stored_grammar, /xle_lexical_edges), with its message. */
+    /**
+     * Writes a store revision (none given: the current one, pinned as /use_stored_grammar does)
+     * to disk and names the copy of {@code path}, a file or folder in it, without changing the
+     * loaded grammar. For LiGER files: a UD model's folder, which is no XLE grammar, and a rule
+     * set read again after a file of it was saved to the store. Refused as /use_stored_grammar.
+     */
+    @CrossOrigin
+    @PostMapping(value = "/copy_stored_files", produces = "application/json", consumes = "application/json")
+    public LigerStoredGrammar copyStoredFiles(@RequestBody LigerStoredGrammarRequest request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No store or path given");
+        }
+        try {
+            GrammarStoreMaterializer.Result copy = grammarStore.copyFiles(request.store, request.path,
+                    request.revision, new XLEStarter().grammarPath);
+            return new LigerStoredGrammar(copy.grammar(), copy.store(), copy.revision(), copy.currentRevision());
+        } catch (IOException e) {
+            LOGGER.warning("copy_stored_files: " + e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage(), e);
+        }
+    }
+
+    /** A refusal by the grammar store (/use_stored_grammar, /copy_stored_files, /xle_lexical_edges), with its message. */
     @ExceptionHandler(GrammarStoreMaterializer.StoreException.class)
     public ResponseEntity<Map<String, String>> handleStoreRefusal(GrammarStoreMaterializer.StoreException e) {
         LOGGER.warning(e.getMessage());
