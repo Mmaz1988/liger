@@ -415,6 +415,20 @@ public class LigerController {
         }
     }
 
+    /** That LiGER is up, and whether it has an XLE to run. XLE is looked for, not started, so
+     *  this is cheap; whether a grammar loads only a parse or a check tells. */
+    @CrossOrigin
+    @GetMapping(value = "/health", produces = "application/json")
+    public LigerHealth health() {
+        try {
+            Boolean xle = new XLEStarter().xleFound();
+            return new LigerHealth(xle, Boolean.FALSE.equals(xle)
+                    ? "No xle program in " + XLEStarter.xlePath + "/bin or on LiGER's PATH" : null);
+        } catch (RuntimeException e) {  // no readable xle_paths.txt: LiGER itself still works
+            return new LigerHealth(false, "xle_paths.txt could not be read");
+        }
+    }
+
     /** The UD models the Stanza service has installed; {@code error} says why there are none
      *  when it cannot be reached. The client enables its UD toggle only on a non-empty list. */
     @CrossOrigin

@@ -87,6 +87,31 @@ public class XLEStarter {
     }
 
 
+    /** The XLE program the scripts would run, or null when there is none: in {@code folder}/bin
+     *  first, then on {@code searchPath}, as {@link #scriptHeader()} sets PATH. Not started. */
+    static Path findXle(String folder, String searchPath) {
+        List<String> folders = new ArrayList<>();
+        if (folder != null && !folder.isBlank()) {
+            folders.add(folder + "/bin");
+        }
+        if (searchPath != null) {
+            folders.addAll(List.of(searchPath.split(File.pathSeparator)));
+        }
+        for (String candidate : folders) {
+            Path xle = candidate.isBlank() ? null : Paths.get(candidate, "xle");
+            if (xle != null && Files.isRegularFile(xle) && Files.isExecutable(xle)) {
+                return xle;
+            }
+        }
+        return null;
+    }
+
+    /** Whether XLE is installed where the scripts look for it; null on Windows, where it is
+     *  inside WSL and looking would mean starting that. */
+    public Boolean xleFound() {
+        return operatingSystem == OS.WINDOWS ? null : findXle(xlePath, System.getenv("PATH")) != null;
+    }
+
     /** The grammar the last {@link #generateXLEStarterFile()} resolved (a {@code .glue} grammar's
      *  converted {@code .lfg}), which every parse script uses. The loaded grammar is LiGER-wide
      *  state already (xle_paths.txt), so one value serves every request. */
