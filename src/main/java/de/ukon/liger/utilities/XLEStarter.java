@@ -221,6 +221,52 @@ public class XLEStarter {
     }
 
 
+    /** Written by the lexical-edge script: one tab-separated line per edge. Missing when XLE
+     *  could not load the grammar. */
+    public static final String LEXICAL_EDGES_FILE = "lexical-edges.txt";
+
+    /**
+     * The script that parses one sentence with {@code grammar} (an XLE-loadable .lfg) and writes
+     * the chart's lexical edges to {@code workDir}/{@link #LEXICAL_EDGES_FILE}. Unlike
+     * {@link #writeParseScript(Path)} it names its grammar: it never uses or changes the loaded one.
+     */
+    public static Path writeLexicalEdgesScript(Path workDir, String grammar, String sentence) throws IOException {
+        String tcl = "set timeout 5\n"
+                + "set chart [create-parser " + tclQuote(operatingSystem == OS.WINDOWS
+                        ? HelperMethods.formatWslString(grammar) : grammar) + "]\n"
+                + "if {$chart eq \"\"} { exit }\n"
+                + "parse-sentence " + tclQuote(sentence) + " $chart\n"
+                + "set out [open " + tclQuote(scriptPath(workDir.resolve(LEXICAL_EDGES_FILE))) + " w]\n"
+                + "fconfigure $out -encoding utf-8\n"
+                + "foreach e [get_lexical_edges $chart] {\n"
+                + "  puts $out \"$e\\t[get-label $e]\\t[get_field $e is_surface]\\t[get_field $e surface]"
+                + "\\t[get_field $e lexentry_found]\\t[get_field $e unknown]\"\n"
+                + "}\n"
+                + "close $out\n";
+        Path tclFile = workDir.resolve("lexical-edges.tcl");
+        Files.writeString(tclFile, tcl);
+        // catch: after a Tcl error XLE would otherwise skip the exit and wait for input.
+        return writeScript(workDir.resolve("xle-lexical-edges.sh"), scriptHeader()
+                + "xle -noTk -e \"catch {source {" + scriptPath(tclFile) + "}} message; puts \\$message; exit\"\n");
+    }
+
+    /** {@code text} as one Tcl word. Non-ASCII characters are escaped, so they do not depend on
+     *  the encoding Tcl reads the script in. */
+    static String tclQuote(String text) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (char c : text.toCharArray()) {
+            if (c > 126 || c < 32) {
+                sb.append(String.format("\\u%04x", (int) c));
+            } else {
+                if ("\\$\"[]".indexOf(c) >= 0) {
+                    sb.append('\\');
+                }
+                sb.append(c);
+            }
+        }
+        return sb.append('"').toString();
+    }
+
     /**
      * If grammar is a single grammar, only translate grammar to LFG format
      * @throws IOException

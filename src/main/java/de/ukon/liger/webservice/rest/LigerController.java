@@ -44,6 +44,7 @@ import de.ukon.liger.semantics.SequenceGraphAssembler;
 import de.ukon.liger.syntax.GraphConstraint;
 import de.ukon.liger.syntax.LinguisticStructure;
 import de.ukon.liger.syntax.NodeIdPolicy;
+import de.ukon.liger.syntax.xle.XLELexicalEdges;
 import de.ukon.liger.syntax.xle.XLEoperator;
 import de.ukon.liger.utilities.GrammarStoreMaterializer;
 import de.ukon.liger.utilities.PathVariables;
@@ -1453,14 +1454,6 @@ public class LigerController {
             result = grammarStore.materialize(request.store, request.path, request.revision, starter.grammarPath);
             starter.updateGrammarPath(result.grammar());
             starter.generateXLEStarterFile();
-        } catch (GrammarStoreMaterializer.StoreException e) {
-            LOGGER.warning("use_stored_grammar: " + e.getMessage());
-            HttpStatus status = switch (e.kind) {
-                case NOT_FOUND -> HttpStatus.NOT_FOUND;
-                case GONE -> HttpStatus.GONE;
-                default -> HttpStatus.BAD_REQUEST;
-            };
-            throw new ResponseStatusException(status, e.getMessage(), e);
         } catch (IOException e) {
             LOGGER.warning("use_stored_grammar: " + e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage(), e);
@@ -1469,6 +1462,52 @@ public class LigerController {
                 + " r" + result.revision() + ").");
         return new LigerStoredGrammar(result.grammar(), result.store(), result.revision(),
                 result.currentRevision());
+    }
+
+    /** A refusal by the grammar store (/use_stored_grammar, /xle_lexical_edges), with its message. */
+    @ExceptionHandler(GrammarStoreMaterializer.StoreException.class)
+    public ResponseEntity<Map<String, String>> handleStoreRefusal(GrammarStoreMaterializer.StoreException e) {
+        LOGGER.warning(e.getMessage());
+        HttpStatus status = switch (e.kind) {
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case GONE -> HttpStatus.GONE;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+        return ResponseEntity.status(status).body(Map.of("error", e.getMessage()));
+    }
+
+    /** XLE cannot load the grammar a check asks about: XLE's message. */
+    @ExceptionHandler(XLELexicalEdges.GrammarNotLoaded.class)
+    public ResponseEntity<Map<String, String>> handleGrammarNotLoaded(XLELexicalEdges.GrammarNotLoaded e) {
+        LOGGER.warning(e.getMessage());
+        return ResponseEntity.unprocessableEntity().body(Map.of("error", e.getMessage()));
+    }
+
+    /**
+     * What XLE makes of each word of a sentence with a store grammar: the chart's lexical edges,
+     * unclassified (the grammar explorer classifies them). Checks only: the revision is not
+     * pinned in the store's history, and the grammar LiGER has loaded stays loaded. 422 with
+     * XLE's message when XLE cannot load the grammar; otherwise refused as /use_stored_grammar.
+     */
+    @CrossOrigin
+    @PostMapping(value = "/xle_lexical_edges", produces = "application/json", consumes = "application/json")
+    public LigerLexicalEdges xleLexicalEdges(@RequestBody LigerLexicalEdgesRequest request) {
+        if (request == null || request.sentence == null || request.sentence.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No sentence given");
+        }
+        if (request.sentence.chars().anyMatch(Character::isISOControl)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One sentence, without control characters");
+        }
+        try {
+            XLEStarter starter = new XLEStarter();  // reads where XLE is; nothing is written back
+            GrammarStoreMaterializer.Result copy = grammarStore.copyForCheck(request.store, request.path,
+                    request.revision, starter.grammarPath);
+            return new LigerLexicalEdges(XLELexicalEdges.of(copy.grammar(), request.sentence), copy.store(),
+                    copy.revision(), copy.currentRevision());
+        } catch (IOException e) {
+            LOGGER.warning("xle_lexical_edges: " + e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage(), e);
+        }
     }
 
     @CrossOrigin

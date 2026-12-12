@@ -44,6 +44,11 @@ import java.util.stream.Stream;
  * <p>Each store revision gets its own folder, {@code <cache>/<store>/r<revision>/}, written
  * into a temporary folder first and moved into place, so a folder that exists is complete;
  * a revision already on disk is reused. Only the newest {@link #KEEP} revisions are kept.
+ *
+ * <p>A copy is written to load a grammar ({@link #materialize}, which pins the revision in the
+ * store's history) or only to check one ({@link #copyForCheck}, which does not). The latter come
+ * one per save in the grammar explorer, so they are marked ({@code r<revision>.check}) until
+ * they are loaded, and counted apart: checks never push a loaded copy out.
  */
 public class GrammarStoreMaterializer {
 
@@ -51,6 +56,8 @@ public class GrammarStoreMaterializer {
     private static final Pattern STORE_NAME = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern REVISION_DIR = Pattern.compile("r(\\d+)");
     static final int KEEP = 5;
+    /** Copies only checks used: the current one, and the one before, which a check may still read. */
+    static final int KEEP_CHECKED = 2;
 
     /** Where the Redis API listens; the compose stack sets {@code http://redis:8083}. */
     public static String defaultApi() {
@@ -112,34 +119,83 @@ public class GrammarStoreMaterializer {
         JsonNode snapshot = post("/grammar_store/" + encode(store) + "/snapshot", pin);
         long pinned = snapshot.path("revision").asLong(0);
         long current = snapshot.path("currentRevision").asLong(pinned);
-        JsonNode files = snapshot.path("files");
+        return place(store, relative, snapshot.path("files"), pinned, current, pinned, false, activeGrammar);
+    }
+
+    /**
+     * As {@link #materialize}, for checking against a grammar without loading it: nothing is
+     * pinned, so checks after every save do not push the revisions saved sessions rely on out of
+     * the store's history. An older {@code revision} has to be in that history already.
+     */
+    public synchronized Result copyForCheck(String store, String grammarPath, Long revision,
+                                            String activeGrammar) throws IOException {
+        if (store == null || !STORE_NAME.matcher(store).matches()) {
+            throw new StoreException("Not a store name: " + store, StoreException.Kind.BAD_REQUEST);
+        }
+        String relative = checkRelative(grammarPath);
+
+        JsonNode manifest = get("/grammar_store/" + encode(store) + "/manifest"
+                + (revision == null ? "" : "?revision=" + revision));
+        long found = manifest.path("revision").asLong(0);
+        if (revision != null && found != revision) {
+            throw new StoreException("Asked the store '" + store + "' for r" + revision + ", it answered r"
+                    + found, StoreException.Kind.BAD_REQUEST);
+        }
+        long current = manifest.path("currentRevision").asLong(found);
+        // The current revision may not be in the history, so its files are read as they are now;
+        // write() compares every sha256, so a save in between is noticed.
+        return place(store, relative, manifest.path("files"), found, current, found == current ? null : found,
+                true, activeGrammar);
+    }
+
+    /** Writes {@code revision} under the cache root unless it is there. {@code readAt}: the
+     *  revision /read is asked for, null for the store as it is now. */
+    private Result place(String store, String relative, JsonNode files, long revision, long current, Long readAt,
+                         boolean checkOnly, String activeGrammar) throws IOException {
         List<String> paths = new ArrayList<>();
-        files.fieldNames().forEachRemaining(paths::add);
+        files.fields().forEachRemaining(entry -> {
+            if (!entry.getValue().path("deleted").asBoolean(false)) {
+                paths.add(entry.getKey());
+            }
+        });
         if (!paths.contains(relative)) {
-            throw new StoreException("The store '" + store + "' has no file " + relative + " at r" + pinned
+            throw new StoreException("The store '" + store + "' has no file " + relative + " at r" + revision
                     + (paths.isEmpty() ? " (the store is empty)" : ""), StoreException.Kind.NOT_FOUND);
         }
 
         Path storeDir = cacheRoot.resolve(store);
-        Path target = storeDir.resolve("r" + pinned);
+        Path target = storeDir.resolve("r" + revision);
         boolean reused = Files.isDirectory(target);
         if (!reused) {
-            write(store, pinned, files, paths, storeDir, target);
-            prune(storeDir, activeGrammar);
+            Files.createDirectories(storeDir);
+            if (checkOnly) {
+                Files.write(checkMarker(target), new byte[0]);
+            }
+            write(store, readAt, files, paths, storeDir, target);
+        }
+        if (!checkOnly) {
+            Files.deleteIfExists(checkMarker(target));
+        }
+        if (!reused) {
+            prune(storeDir, target, activeGrammar);
         }
         Path grammar = target.resolve(relative);
-        LOGGER.info((reused ? "Reusing" : "Wrote") + " grammar store '" + store + "' r" + pinned
+        LOGGER.info((reused ? "Reusing" : "Wrote") + " grammar store '" + store + "' r" + revision
                 + " (current r" + current + ") at " + target);
-        return new Result(spell(grammar), store, pinned, current, reused);
+        return new Result(spell(grammar), store, revision, current, reused);
     }
 
-    private void write(String store, long revision, JsonNode files, List<String> live, Path storeDir,
+    private static Path checkMarker(Path revisionDir) {
+        return revisionDir.resolveSibling(revisionDir.getFileName() + ".check");
+    }
+
+    private void write(String store, Long revision, JsonNode files, List<String> live, Path storeDir,
                        Path target) throws IOException {
-        Files.createDirectories(storeDir);
         Path temp = storeDir.resolve(".writing-" + UUID.randomUUID());
         try {
             JsonNode contents = post("/grammar_store/" + encode(store) + "/read",
-                    Map.of("paths", live, "revision", revision)).path("files");
+                    revision == null ? Map.of("paths", live) : Map.of("paths", live, "revision", revision))
+                    .path("files");
             // Both sides normalized: the default cache root is "./grammar_store_cache", and
             // normalize() drops that "." from the file but not from an unnormalized temp.
             Path base = temp.toAbsolutePath().normalize();
@@ -180,8 +236,10 @@ public class GrammarStoreMaterializer {
         }
     }
 
-    /** Keeps the newest {@link #KEEP} revision folders, and the one the active grammar is in. */
-    private void prune(Path storeDir, String activeGrammar) throws IOException {
+    /** Keeps the newest {@link #KEEP} loaded and {@link #KEEP_CHECKED} only-checked revision
+     *  folders, the one just written (which can be an older revision than all of those) and the
+     *  one the active grammar is in. */
+    private void prune(Path storeDir, Path written, String activeGrammar) throws IOException {
         Path active = activeGrammar == null || activeGrammar.isBlank() ? null
                 : Paths.get(activeGrammar).toAbsolutePath().normalize();
         List<Path> revisions = new ArrayList<>();
@@ -193,11 +251,16 @@ public class GrammarStoreMaterializer {
             }
         }
         revisions.sort(Comparator.comparingLong(GrammarStoreMaterializer::revisionOf).reversed());
-        for (Path old : revisions.subList(Math.min(KEEP, revisions.size()), revisions.size())) {
-            if (active != null && active.startsWith(old.toAbsolutePath().normalize())) {
+        int loaded = 0;
+        int checked = 0;
+        for (Path dir : revisions) {
+            boolean keep = Files.exists(checkMarker(dir)) ? ++checked <= KEEP_CHECKED : ++loaded <= KEEP;
+            if (keep || dir.equals(written)
+                    || (active != null && active.startsWith(dir.toAbsolutePath().normalize()))) {
                 continue;
             }
-            deleteTree(old);
+            deleteTree(dir);
+            Files.deleteIfExists(checkMarker(dir));
         }
     }
 
@@ -228,6 +291,10 @@ public class GrammarStoreMaterializer {
         return send(HttpRequest.newBuilder(URI.create(api + path))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(body))));
+    }
+
+    private JsonNode get(String path) throws IOException {
+        return send(HttpRequest.newBuilder(URI.create(api + path)).GET());
     }
 
     private JsonNode send(HttpRequest.Builder request) throws IOException {

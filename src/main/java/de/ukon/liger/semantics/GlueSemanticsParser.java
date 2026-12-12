@@ -58,6 +58,11 @@ public class GlueSemanticsParser {
 
     }
 
+    /** One lock per grammar folder: a check of a grammar store copy (/xle_lexical_edges) and a
+     *  load or parse of the same copy would otherwise write the same .lfg files at once. */
+    private static final java.util.concurrent.ConcurrentHashMap<Path, Object> CONVERSION_LOCKS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     public String convertGlueGrammar(String grammarString) throws IOException {
         //get all files in glueDir
 
@@ -69,9 +74,12 @@ public class GlueSemanticsParser {
         List<Path> files = new ArrayList<>();
         Files.walk(Path.of(glueDir)).filter(Files::isRegularFile).forEach(files::add);
 
-        for (Path file : files) {
-            if (file.toString().endsWith(".lfg.glue")) {
-                createLFGfile(file.toString());
+        Object lock = CONVERSION_LOCKS.computeIfAbsent(Path.of(glueDir).toAbsolutePath().normalize(), d -> new Object());
+        synchronized (lock) {
+            for (Path file : files) {
+                if (file.toString().endsWith(".lfg.glue")) {
+                    createLFGfile(file.toString());
+                }
             }
         }
         return grammarString.substring(0,grammarString.length() - 5);
