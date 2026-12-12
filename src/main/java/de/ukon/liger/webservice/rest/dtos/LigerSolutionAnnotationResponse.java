@@ -12,6 +12,11 @@ public class LigerSolutionAnnotationResponse {
     /** Sentences whose XLE parse was cut at the request's analysis limit; empty otherwise. */
     public List<LigerAnalysisLimit> analysisLimits = new java.util.ArrayList<>();
 
+    /** XLE's own Prolog output per syntactic analysis ({@code synId}): what XLE produced, before
+     *  our rules. Beside the solutions, so that nothing that keeps a solution keeps it. Only for
+     *  sentences XLE parsed in this call. */
+    public java.util.Map<String, String> xleProlog = new java.util.LinkedHashMap<>();
+
     public java.util.LinkedHashMap<String, Object> structureJson;
 
     public LigerSolutionAnnotationResponse(String sentence, List<LigerSolutionAnnotation> solutions) {
