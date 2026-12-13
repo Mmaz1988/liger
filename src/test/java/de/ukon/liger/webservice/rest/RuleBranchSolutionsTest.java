@@ -126,4 +126,42 @@ class RuleBranchSolutionsTest {
         }
         assertEquals(4, combinations.size(), combinations.toString());
     }
+
+    @Test
+    void xlesOwnOutputIsSentOncePerSyntacticAnalysisBesideTheSolutions() throws IOException {
+        LigerSequenceRequest request = new LigerSequenceRequest();
+        request.sentences = List.of("A dog barked.", "A dog barked.");
+        request.ruleString = DISTINCT;
+
+        LigerSolutionAnnotationResponse response = new LigerController().applyRuleRequestXLESequence(
+                request, LigerController.SentenceParser.supplying(List.of(new ParsedByXle())));
+
+        assertEquals(Set.of("S0", "S1", "S2", "S3"), response.xleProlog.keySet());
+        assertEquals(Set.of("fstructure(...)."), Set.copyOf(response.xleProlog.values()));
+        for (LigerSolutionAnnotation solution : response.solutions) {
+            solution.sequenceAnalysis.sentences.forEach(part ->
+                    assertTrue(response.xleProlog.containsKey(part.syntax.get(0).synId)));
+        }
+        assertTrue(new LigerController().applyRuleRequestXLESequence(request, parser()).xleProlog.isEmpty(),
+                "a UD parse has none");
+    }
+
+    private static final class ParsedByXle extends de.ukon.liger.syntax.xle.Fstructure {
+        ParsedByXle() {
+            super("S0", "A dog barked.", aDogBarked().constraints, choices());
+            prologString = "fstructure(...).";
+            syntaxType = LinguisticStructure.UD;
+        }
+
+        private static ChoiceSpace choices() {
+            ChoiceSpace choices = aDogBarked().cp;
+            choices.choiceNodes = new ArrayList<>();
+            return choices;
+        }
+
+        @Override
+        public LinguisticStructure copy() {
+            return new ParsedByXle();
+        }
+    }
 }

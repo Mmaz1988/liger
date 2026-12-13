@@ -44,6 +44,7 @@ import de.ukon.liger.semantics.SequenceGraphAssembler;
 import de.ukon.liger.syntax.GraphConstraint;
 import de.ukon.liger.syntax.LinguisticStructure;
 import de.ukon.liger.syntax.NodeIdPolicy;
+import de.ukon.liger.syntax.xle.Fstructure;
 import de.ukon.liger.syntax.xle.XLELexicalEdges;
 import de.ukon.liger.syntax.xle.XLEoperator;
 import de.ukon.liger.utilities.GrammarStoreMaterializer;
@@ -147,12 +148,16 @@ public class LigerController {
         GlueSemantics sem = new GlueSemantics();
         List<LigerSolutionAnnotation> solutions = new ArrayList<>();
 
+        Map<String, String> xleProlog = new LinkedHashMap<>();
         for (int i = 0; i < fsList.size(); i++) {
             LinguisticStructure fs = fsList.get(i);
             LOGGER.fine(fs.constraints.toString());
             sem.annotateSyntheticMcIndices(fs);
             String semString = sem.returnMultiStageMeaningConstructors(fs);
             String solutionKey = solutionKeyFor(fs, i);
+            if (prologOf(fs) != null) {
+                xleProlog.put(solutionKey, prologOf(fs));
+            }
             LigerSolutionAnnotation solution = new LigerSolutionAnnotation(
                     solutionKey,
                     new LigerWebGraph(fs.constraints, fs.annotation),
@@ -168,7 +173,14 @@ public class LigerController {
         }
 
         LOGGER.info("Finished LiGER annotation. Returning results...");
-        return new LigerSolutionAnnotationResponse(request.sentence, solutions);
+        LigerSolutionAnnotationResponse response = new LigerSolutionAnnotationResponse(request.sentence, solutions);
+        response.xleProlog = xleProlog;
+        return response;
+    }
+
+    /** XLE's own output for a structure it parsed; null for a UD parse or a supplied structure. */
+    private static String prologOf(LinguisticStructure structure) {
+        return structure instanceof Fstructure parsed ? parsed.prologString : null;
     }
 
 
@@ -519,7 +531,7 @@ public class LigerController {
                 // applying the base rule set again would duplicate work and
                 // annotations.
                 for (LinguisticStructure structure : parsed) {
-                    candidates.add(new SequenceCandidate(structure, new LinkedHashSet<>()));
+                    candidates.add(new SequenceCandidate(structure, new LinkedHashSet<>(), prologOf(structure)));
                 }
                 LOGGER.info("Supplied " + quoted(sentence) + " (" + parsed.size()
                         + " analysis(es)): already parsed and rule-applied, reused");
@@ -534,7 +546,7 @@ public class LigerController {
             int ruleTotal = 0;
             for (LinguisticStructure structure : parsed) {
                 if (request.ruleString == null || request.ruleString.isBlank()) {
-                    candidates.add(new SequenceCandidate(structure, new LinkedHashSet<>()));
+                    candidates.add(new SequenceCandidate(structure, new LinkedHashSet<>(), prologOf(structure)));
                     continue;
                 }
 
@@ -555,7 +567,7 @@ public class LigerController {
                 sentenceFacts += branches.stream().findFirst()
                         .map(branch -> branch.annotation == null ? 0 : branch.annotation.size()).orElse(0);
                 for (BranchConstructors branch : distinctByConstructors(branches, new GlueSemantics(), parser, sentence)) {
-                    candidates.add(new SequenceCandidate(branch.structure(), appliedRules));
+                    candidates.add(new SequenceCandidate(branch.structure(), appliedRules, prologOf(structure)));
                 }
             }
             if (request.ruleString != null && !request.ruleString.isBlank()) {
@@ -639,6 +651,13 @@ public class LigerController {
         LigerSolutionAnnotationResponse response = new LigerSolutionAnnotationResponse(
                 String.join("\n", request.sentences), solutions);
         response.analysisLimits.addAll(limits);
+        for (List<SequenceCandidate> candidates : candidatesBySentence) {
+            for (SequenceCandidate candidate : candidates) {
+                if (candidate.prolog() != null) {
+                    response.xleProlog.put(candidate.structure().local_id, candidate.prolog());
+                }
+            }
+        }
         return response;
     }
 
@@ -739,7 +758,8 @@ public class LigerController {
     }
 
     private record SequenceCandidate(LinguisticStructure structure,
-                                     LinkedHashSet<LigerRule> appliedRules) {
+                                     LinkedHashSet<LigerRule> appliedRules,
+                                     String prolog) {
     }
 
 
