@@ -445,7 +445,8 @@ public class LigerController {
         boolean prolog = ServiceInfo.onPath("swipl");
         List<String> problems = new ArrayList<>();
         if (Boolean.FALSE.equals(xle)) {
-            problems.add(folder == null ? "No XLE found: set " + XLEStarter.XLE_FOLDER_VARIABLE + " to XLE's folder."
+            problems.add(folder == null ? "XLE was not found: it must run as xle in a terminal, or "
+                    + XLEStarter.XLE_FOLDER_VARIABLE + " must name its folder."
                     : "No xle program in " + folder + "/bin or on LiGER's PATH.");
         }
         if (!prolog) {
