@@ -35,6 +35,13 @@ To use the micro-service version with the web interface use the "-web" command l
 java -jar liger-<version>.jar -res path/to/resources/ -web
 ```
 
+LiGER finds XLE in the folder named by the environment variable `XLEPATH` (the one that holds
+`bin/xle`), else in `/Applications/xle`, `/xle`, `/opt/xle` or `/usr/local/xle`, else on `PATH`. The
+web service keeps the grammar and rule set it has loaded in xleplusglue's storage API
+(`GRAMMAR_STORE_URL`, default `http://localhost:8083`) under the name `LIGER_NAME` (default
+`default`) and loads them again when it starts. `GET /health` names the loaded grammar, or says why
+there is none. Two LiGERs that share a storage API need different names.
+
 # Command line arguments 
 
 The following table presents the possible command line arguments: 
@@ -47,6 +54,7 @@ The following table presents the possible command line arguments:
 | `-o [path/to/file]`      | `specify an output file`                                                            |
 | `-rf [path/to/file]`     | `specify a rule file (see "resources/testFiles" for examples)`                      |
 | `-dep/-lfg`              | run interactive mode with dependency or XLE parser, when no input file is specified |
+| `-g [path/to/grammar]`   | `XLE grammar (.lfg or .lfg.glue) for a sentence typed in; else LIGER_GRAMMAR`       |
 | `-mc`                    | `Collect meaning constructors and print them GSWB ready`                            |
 
 

@@ -51,6 +51,8 @@ import de.ukon.liger.utilities.GrammarStoreMaterializer;
 import de.ukon.liger.utilities.PathVariables;
 import de.ukon.liger.utilities.VariableHandler;
 import de.ukon.liger.utilities.XLEStarter;
+import de.ukon.liger.utilities.LoadedGrammar;
+import de.ukon.liger.webservice.LigerStateService;
 import de.ukon.liger.webservice.rest.dtos.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -87,6 +89,9 @@ public class LigerController {
     private SourceIndexResolverService sourceIndexResolverService;
     @Autowired
     private DrsProvenanceService drsProvenanceService;
+    /** Null only in tests: nothing is kept then. */
+    @Autowired
+    private LigerStateService state;
 
     public LigerController(){
 
@@ -400,8 +405,8 @@ public class LigerController {
             return limit;
         }
 
-        /** The XLE grammar this parser parses with, as loaded (xle_paths.txt when the request
-         *  started); null for UD, or before the first XLE parse. */
+        /** The XLE grammar this parser parses with, as loaded when the request
+         *  started; null for UD, or before the first XLE parse. */
         String grammar() {
             return starter == null ? null : starter.loadedGrammarPath;
         }
@@ -427,18 +432,27 @@ public class LigerController {
         }
     }
 
-    /** That LiGER is up, and whether it has an XLE to run. XLE is looked for, not started, so
-     *  this is cheap; whether a grammar loads only a parse or a check tells. */
+    /** That LiGER is up, whether it has an XLE to run, and the grammar it has loaded. XLE is
+     *  looked for, not started, so this is cheap; whether XLE accepts the grammar only a parse or
+     *  a check tells. */
     @CrossOrigin
     @GetMapping(value = "/health", produces = "application/json")
     public LigerHealth health() {
-        try {
-            Boolean xle = new XLEStarter().xleFound();
-            return new LigerHealth(xle, Boolean.FALSE.equals(xle)
-                    ? "No xle program in " + XLEStarter.xlePath + "/bin or on LiGER's PATH" : null);
-        } catch (RuntimeException e) {  // no readable xle_paths.txt: LiGER itself still works
-            return new LigerHealth(false, "xle_paths.txt could not be read");
-        }
+        String folder = XLEStarter.locateXle();
+        Boolean xle = XLEStarter.xleFound();
+        LigerHealth health = new LigerHealth(xle, !Boolean.FALSE.equals(xle) ? null
+                : folder == null ? "No XLE found: set " + XLEStarter.XLE_FOLDER_VARIABLE + " to XLE's folder"
+                : "No xle program in " + folder + "/bin or on LiGER's PATH");
+        health.grammar = LoadedGrammar.path();
+        health.grammarMessage = LoadedGrammar.message();
+        return health;
+    }
+
+    /** An XLE parse asked for while no grammar is loaded: why there is none. */
+    @ExceptionHandler(LoadedGrammar.NoneLoaded.class)
+    public ResponseEntity<Map<String, String>> handleNoGrammar(LoadedGrammar.NoneLoaded e) {
+        LOGGER.warning(e.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
     }
 
     /** The UD models the Stanza service has installed; {@code error} says why there are none
@@ -1454,9 +1468,14 @@ public class LigerController {
 
         LOGGER.info("Changing grammar to " + gs.grammar + ".");
 
-        XLEStarter starter = new XLEStarter();
-        starter.updateGrammarPath(gs.grammar);
-        starter.generateXLEStarterFile();
+        try {
+            XLEStarter.load(gs.grammar);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
+        if (state != null) {
+            state.grammarLoaded(gs.grammar);
+        }
 
         LOGGER.info("Changed grammar to " + gs.grammar + ".");
 
@@ -1484,13 +1503,14 @@ public class LigerController {
         }
         GrammarStoreMaterializer.Result result;
         try {
-            XLEStarter starter = new XLEStarter();
-            result = grammarStore.materialize(request.store, request.path, request.revision, starter.grammarPath);
-            starter.updateGrammarPath(result.grammar());
-            starter.generateXLEStarterFile();
+            result = grammarStore.materialize(request.store, request.path, request.revision, LoadedGrammar.path());
+            XLEStarter.load(result.grammar());
         } catch (IOException e) {
             LOGGER.warning("use_stored_grammar: " + e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage(), e);
+        }
+        if (state != null) {
+            state.grammarLoaded(result.grammar());
         }
         LOGGER.info("Changed grammar to " + result.grammar() + " (store " + result.store()
                 + " r" + result.revision() + ").");
@@ -1512,7 +1532,7 @@ public class LigerController {
         }
         try {
             GrammarStoreMaterializer.Result copy = grammarStore.copyFiles(request.store, request.path,
-                    request.revision, new XLEStarter().grammarPath);
+                    request.revision, LoadedGrammar.path());
             return new LigerStoredGrammar(copy.grammar(), copy.store(), copy.revision(), copy.currentRevision());
         } catch (IOException e) {
             LOGGER.warning("copy_stored_files: " + e.getMessage());
@@ -1555,9 +1575,9 @@ public class LigerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One sentence, without control characters");
         }
         try {
-            XLEStarter starter = new XLEStarter();  // reads where XLE is; nothing is written back
+            XLEStarter.locateXle();
             GrammarStoreMaterializer.Result copy = grammarStore.copyForCheck(request.store, request.path,
-                    request.revision, starter.grammarPath);
+                    request.revision, LoadedGrammar.path());
             return new LigerLexicalEdges(XLELexicalEdges.of(copy.grammar(), request.sentence), copy.store(),
                     copy.revision(), copy.currentRevision());
         } catch (IOException e) {
@@ -1582,6 +1602,9 @@ public class LigerController {
         // parsing session.
         ResolvedRuleSet ruleSet = LigerConfigLoader.resolve(Paths.get(gs.grammar));
         LexiconRegistry.setActive(ruleSet.lexica());
+        if (state != null) {
+            state.rulesLoaded(gs.grammar);
+        }
 
         List<String> lexica = new ArrayList<>();
         for (Path lexicon : ruleSet.lexica()) {

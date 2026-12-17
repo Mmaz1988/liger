@@ -4,13 +4,9 @@ import de.ukon.liger.semantics.GlueSemanticsParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.nio.file.Paths;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -24,14 +20,19 @@ public class XLEStarter {
 
     ;
 
+    /** Names XLE's folder (the one with bin/xle) when it is in none of the {@link #USUAL_FOLDERS}. */
+    public static final String XLE_FOLDER_VARIABLE = "XLEPATH";
+    private static final List<String> USUAL_FOLDERS = List.of("/Applications/xle", "/xle", "/opt/xle", "/usr/local/xle");
+
+    /** XLE's folder on this machine; null when none was found (see {@link #findFolder}). */
     public static String xlePath;
     public String grammarPath;
-    public static OS operatingSystem;
+    public static OS operatingSystem = osOf(System.getProperty("os.name"));
 
     public boolean isGlue;
 
-    /** The grammar as it was loaded (xle_paths.txt), before {@link #generateXLEStarterFile()}
-     *  converts a {@code .glue} grammar: what a client selected and a session stores. */
+    /** The grammar as it was loaded, before {@link #generateXLEStarterFile()} converts a
+     *  {@code .glue} grammar: what a client selected and a session stores. */
     public String loadedGrammarPath;
 
     private final static Logger LOGGER = LoggerFactory.getLogger(XLEStarter.class);
@@ -42,48 +43,63 @@ public class XLEStarter {
         this.operatingSystem = operatingSystem;
     }
 
-    public XLEStarter() {
-        initiateFromFile();
+    private XLEStarter(String grammarPath) {
+        this.grammarPath = grammarPath;
+        locateXle();
     }
 
-    public void initiateFromFile() {
-        //Open file and read in the paths
-        File f = new File(Paths.get(PathVariables.workingDirectory, "xle_paths.txt").toString());
+    /** With the loaded grammar; {@link LoadedGrammar.NoneLoaded} when there is none. */
+    public XLEStarter() {
+        this(LoadedGrammar.require());
+    }
 
-        try {
-            BufferedReader br = new BufferedReader(new FileReader(f));
-            String line;
-            int i = 0;
-            while ((line = br.readLine()) != null) {
-                if (i == 0) {
-                    String[] lineOne = line.split("=");
-                    xlePath = lineOne[1].replace("\"", "");
-                }
-                if (i == 1) {
-                    String[] lineTwo = line.split("=");
-                    grammarPath = lineTwo[1].replace("\"", "");
-                }
-                if (i == 2) {
-                    String[] lineThree = line.split("=");
-                    String osString = lineThree[1].replace("\"", "");
-                    if (osString.equalsIgnoreCase("windows")) {
-                        operatingSystem = OS.WINDOWS;
-                    } else if (osString.equalsIgnoreCase("mac")) {
-                        operatingSystem = OS.MAC;
-                    } else {
-                        operatingSystem = OS.LINUX;
-                    }
-
-                }
-                i++;
-            }
-            br.close();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+    /** Makes {@code grammarPath} the loaded grammar. One that is not there or cannot be converted
+     *  is refused and the loaded grammar stays; whether XLE accepts it only a parse tells. */
+    public static XLEStarter load(String grammarPath) throws IOException {
+        if (grammarPath == null || grammarPath.isBlank()) {
+            throw new IllegalArgumentException("No grammar given");
         }
+        if (!Files.isRegularFile(Paths.get(grammarPath))) {
+            throw new IllegalArgumentException("There is no grammar file " + grammarPath);
+        }
+        XLEStarter starter = new XLEStarter(grammarPath);
+        starter.generateXLEStarterFile();
+        LoadedGrammar.set(grammarPath);
+        return starter;
+    }
 
-        LOGGER.debug("Initialized paths...");
+    /** Looks for XLE again, so one installed meanwhile is found; the folder, or null. */
+    public static String locateXle() {
+        xlePath = findFolder(System.getenv(XLE_FOLDER_VARIABLE), USUAL_FOLDERS, System.getenv("PATH"));
+        return xlePath;
+    }
 
+    /** The folder the variable names, whatever is in it: a wrong setting should show, not be
+     *  passed over. Else the first usual folder with an XLE, else that of the xle on PATH. */
+    static String findFolder(String variable, List<String> usual, String searchPath) {
+        if (variable != null && !variable.isBlank()) {
+            return variable;
+        }
+        for (String folder : usual) {
+            if (findXle(folder, null) != null) {
+                return folder;
+            }
+        }
+        Path xle = findXle(null, searchPath);
+        if (xle == null) {
+            return null;
+        }
+        try {
+            Path bin = xle.toRealPath().getParent();
+            return bin.endsWith("bin") ? bin.getParent().toString() : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    static OS osOf(String name) {
+        String os = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        return os.startsWith("windows") ? OS.WINDOWS : os.startsWith("mac") ? OS.MAC : OS.LINUX;
     }
 
 
@@ -108,19 +124,22 @@ public class XLEStarter {
 
     /** Whether XLE is installed where the scripts look for it; null on Windows, where it is
      *  inside WSL and looking would mean starting that. */
-    public Boolean xleFound() {
+    public static Boolean xleFound() {
         return operatingSystem == OS.WINDOWS ? null : findXle(xlePath, System.getenv("PATH")) != null;
     }
 
     /** The grammar the last {@link #generateXLEStarterFile()} resolved (a {@code .glue} grammar's
      *  converted {@code .lfg}), which every parse script uses. The loaded grammar is LiGER-wide
-     *  state already (xle_paths.txt), so one value serves every request. */
+     *  state already ({@link LoadedGrammar}), so one value serves every request. */
     private static volatile String activeGrammarPath;
 
     /** The environment every XLE script sets up. */
     private static String scriptHeader() {
         StringBuilder sb = new StringBuilder();
         sb.append("#!/bin/bash\n");
+        if (xlePath == null) {  // an xle on the PATH that sets itself up, or none
+            return sb.append("\n").toString();
+        }
         sb.append("export XLEPATH=").append(xlePath).append("\n");
         sb.append("export PATH=${XLEPATH}/bin:$PATH\n");
         sb.append("export DYLD_LIBRARY_PATH=$XLEPATH/lib:$XLEPATH/bin/sp-3.12.7\n");
@@ -307,79 +326,4 @@ public class XLEStarter {
             this.isGlue = false;
         }
     }
-
-
-    /**
-     * Points xle_paths.txt at a different grammar.
-     *
-     * Hardened 2026-08-21 after the file was observed being wiped by "update grammar" in
-     * some configuration, which leaves every parse endpoint returning 500 because
-     * {@link #initiateFromFile()} then reads an empty or blank grammar path. Three
-     * separate holes, any of which could produce that:
-     *
-     * <ul>
-     *   <li>No validation of the incoming path. A null or blank value wrote
-     *       {@code grammar=""} or literally {@code grammar="null"} -- syntactically a
-     *       fine file, semantically a dead XLE.</li>
-     *   <li>{@code new FileWriter(f)} TRUNCATES immediately, before the replacement
-     *       content is known good. Any failure -- or a second request interleaving -- left
-     *       the live file empty or partial, with no copy of what it used to hold.</li>
-     *   <li>The grammar line was located purely by position ({@code i == 1}) without
-     *       checking it actually was the grammar line, so a file with any other layout was
-     *       silently rewritten unchanged.</li>
-     * </ul>
-     *
-     * Now: validate, build the replacement in full, verify it still parses as an
-     * xle_paths file, and swap it in atomically. A failure leaves the existing file
-     * untouched and says why.
-     */
-    public void updateGrammarPath(String grammarPath) {
-        if (grammarPath == null || grammarPath.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Refusing to update xle_paths.txt with an empty grammar path: that leaves XLE "
-                            + "with no grammar and every parse failing.");
-        }
-
-        Path pathsFile = Paths.get(PathVariables.workingDirectory, "xle_paths.txt");
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(pathsFile);
-        } catch (IOException e) {
-            throw new RuntimeException("Cannot read " + pathsFile + " to update the grammar path", e);
-        }
-
-        if (lines.size() < 2 || !lines.get(1).trim().startsWith("grammar=")) {
-            throw new IllegalStateException(
-                    pathsFile + " does not have a grammar= line where it is expected (line 2); "
-                            + "refusing to rewrite it. Found " + lines.size() + " line(s).");
-        }
-
-        List<String> updated = new ArrayList<>(lines);
-        updated.set(1, "grammar=\"" + grammarPath + "\"");
-
-        // Written beside the target and moved into place, so the live file is never in a
-        // truncated state and a failure costs nothing.
-        try {
-            Path temp = Files.createTempFile(pathsFile.getParent(), "xle_paths", ".tmp");
-            try {
-                Files.write(temp, updated);
-                try {
-                    Files.move(temp, pathsFile, StandardCopyOption.REPLACE_EXISTING,
-                            StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException atomicUnsupported) {
-                    Files.move(temp, pathsFile, StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (IOException e) {
-                Files.deleteIfExists(temp);
-                throw e;
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("Could not update the grammar path in " + pathsFile, e);
-        }
-
-        this.grammarPath = grammarPath;
-        LOGGER.info("Updated grammar path in {} to {}", pathsFile, grammarPath);
-    }
 }
-
-

@@ -44,6 +44,8 @@ public class DBASettings {
     public Boolean prolog; //prolog or glue
 
     public String glueGrammarFile;
+    /** The XLE grammar of a command-line parse (-g, else LIGER_GRAMMAR). */
+    public String grammar;
 
     public Boolean semanticParsing;
     public Boolean interactiveMode;

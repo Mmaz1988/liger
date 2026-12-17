@@ -146,6 +146,11 @@ public class DbaMain {
                     settings.ruleFile = args[i + 1];
                     i++;
                     break;
+                // XLE grammar for a sentence typed in (else LIGER_GRAMMAR); the web service loads its own
+                case "-g":
+                    settings.grammar = args[i + 1];
+                    i++;
+                    break;
                 case "-mc":
                     settings.mcs = true;
                     break;
@@ -255,6 +260,13 @@ public class DbaMain {
             LinkedHashMap<String, HashMap<Integer, String>> result = new LinkedHashMap<>();
 
             if (settings.interactiveMode) {
+                if (settings.grammar == null) {
+                    settings.grammar = System.getenv("LIGER_GRAMMAR");
+                }
+                if (settings.grammar == null) {
+                    LOGGER.error("No XLE grammar given: use -g <grammar.lfg[.glue]> or set LIGER_GRAMMAR.");
+                    System.exit(1);
+                }
                 LOGGER.info("Starting interactive mode...\n");
 
                 Scanner s = new Scanner(System.in);
@@ -378,9 +390,8 @@ public class DbaMain {
         LinguisticStructure fs = null;
         SyntaxOperator syn = null;
 
-                XLEStarter xle = new XLEStarter();
-                xle.generateXLEStarterFile();
-                syn = new XLEoperator(vh,xle.operatingSystem);
+                XLEStarter.load(settings.grammar);
+                syn = new XLEoperator(vh, XLEStarter.operatingSystem);
                 LOGGER.info("Created new XLE parser instance ...");
 
 

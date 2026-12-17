@@ -52,17 +52,11 @@ public class XLEoperator extends SyntaxOperator {
     {
         PathVariables.initializePathVariables();
 
-        String xlePath = "/bin/xle";
-        String grammarPath = "/mnt/d/Resources/english_pargram/index/main.lfg";
-        XLEStarter.OS os = XLEStarter.OS.WINDOWS;
-
-        XLEStarter xleStarter = new XLEStarter(xlePath, grammarPath, os);
-
-        xleStarter.generateXLEStarterFile();
+        XLEStarter.load(System.getenv("LIGER_GRAMMAR"));
 
         List<String> testSentences = new ArrayList<String>(Arrays.asList(args));
 
-        XLEoperator xleops = new XLEoperator(new VariableHandler(),os);
+        XLEoperator xleops = new XLEoperator(new VariableHandler(), XLEStarter.operatingSystem);
 
         if (testSentences.isEmpty()) {
             Scanner s = new Scanner(System.in);

@@ -9,6 +9,11 @@ public class LigerHealth {
     public Boolean xle;
     /** Why XLE cannot be used, when {@link #xle} is false. */
     public String message;
+    /** The loaded XLE grammar's path as /use_stored_grammar or /change_grammar named it, which
+     *  for a store grammar holds its store and revision; null when none is loaded. */
+    public String grammar;
+    /** Why no grammar is loaded, or what to know about the loaded one. */
+    public String grammarMessage;
 
     public LigerHealth() {
     }

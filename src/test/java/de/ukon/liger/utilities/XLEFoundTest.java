@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -39,5 +40,25 @@ class XLEFoundTest {
         Files.writeString(dir.resolve("b/xle"), "");
         assertNull(XLEStarter.findXle(dir.toString(), dir.resolve("a") + File.pathSeparator + dir.resolve("b")));
         assertNull(XLEStarter.findXle(null, null));
+    }
+
+    @Test
+    void theFolderIsTheSettingThenAUsualOneThenTheOneOnThePath() throws IOException {
+        program("usual/bin");
+        Path bin = program("other/bin").getParent();
+        List<String> usual = List.of(dir.resolve("none").toString(), dir.resolve("usual").toString());
+
+        assertEquals("/set/by/hand", XLEStarter.findFolder("/set/by/hand", usual, bin.toString()));
+        assertEquals(dir.resolve("usual").toString(), XLEStarter.findFolder(" ", usual, bin.toString()));
+        assertEquals(dir.resolve("other").toRealPath().toString(),
+                XLEStarter.findFolder(null, List.of(), bin.toString()));
+        assertNull(XLEStarter.findFolder(null, List.of(), dir.toString()));
+    }
+
+    @Test
+    void namesTheOperatingSystem() {
+        assertEquals(XLEStarter.OS.MAC, XLEStarter.osOf("Mac OS X"));
+        assertEquals(XLEStarter.OS.WINDOWS, XLEStarter.osOf("Windows 11"));
+        assertEquals(XLEStarter.OS.LINUX, XLEStarter.osOf("Linux"));
     }
 }
