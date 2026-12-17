@@ -68,12 +68,14 @@
 	<build>
 		<plugins>
 			<plugin>
-				<!-- git.properties in the jar: the version /health names. Only these properties: by
+				<!-- liger-git.properties in the jar: the version /health names. Only these properties: by
 				     default the plugin writes the committer's name, e-mail and remote too. -->
 				<groupId>io.github.git-commit-id</groupId>
 				<artifactId>git-commit-id-maven-plugin</artifactId>
 				<configuration>
 					<failOnNoGitDirectory>false</failOnNoGitDirectory>
+					<!-- A name of its own: LiGER and GSWB can run in one process. -->
+					<generateGitPropertiesFilename>${project.build.outputDirectory}/liger-git.properties</generateGitPropertiesFilename>
 					<includeOnlyProperties>
 						<includeOnlyProperty>^git.commit.id.abbrev$</includeOnlyProperty>
 						<includeOnlyProperty>^git.commit.time$</includeOnlyProperty>
@@ -91,6 +93,15 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-jar-plugin</artifactId>
 				<version>3.2.0</version>
+				<executions>
+					<execution>
+						<!-- The classes alone, for xleplusglue's app/: the executable jar cannot be a library. -->
+						<id>plain</id>
+						<phase>package</phase>
+						<goals><goal>jar</goal></goals>
+						<configuration><classifier>plain</classifier></configuration>
+					</execution>
+				</executions>
 				<configuration>
 					<archive>
 						<manifest>
