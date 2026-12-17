@@ -89,7 +89,8 @@ public final class XLELexicalEdges {
         return message.isEmpty() ? "XLE could not load " + main.getFileName() : message;
     }
 
-    private static String run(Path script, Path workDir) throws IOException {
+    /** Runs an XLE script to its end and returns what it printed. */
+    static String run(Path script, Path workDir) throws IOException {
         Path log = workDir.resolve("xle.log");
         ProcessBuilder builder = XLEStarter.operatingSystem == XLEStarter.OS.WINDOWS
                 ? new ProcessBuilder("wsl", HelperMethods.formatWslString(script.toString()))

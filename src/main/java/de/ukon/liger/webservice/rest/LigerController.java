@@ -53,6 +53,8 @@ import de.ukon.liger.utilities.VariableHandler;
 import de.ukon.liger.utilities.XLEStarter;
 import de.ukon.liger.utilities.LoadedGrammar;
 import de.ukon.liger.webservice.LigerStateService;
+import de.ukon.liger.webservice.ServiceInfo;
+import de.ukon.liger.syntax.xle.XLECheck;
 import de.ukon.liger.webservice.rest.dtos.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -440,12 +442,33 @@ public class LigerController {
     public LigerHealth health() {
         String folder = XLEStarter.locateXle();
         Boolean xle = XLEStarter.xleFound();
-        LigerHealth health = new LigerHealth(xle, !Boolean.FALSE.equals(xle) ? null
-                : folder == null ? "No XLE found: set " + XLEStarter.XLE_FOLDER_VARIABLE + " to XLE's folder"
-                : "No xle program in " + folder + "/bin or on LiGER's PATH");
+        boolean prolog = ServiceInfo.onPath("swipl");
+        List<String> problems = new ArrayList<>();
+        if (Boolean.FALSE.equals(xle)) {
+            problems.add(folder == null ? "No XLE found: set " + XLEStarter.XLE_FOLDER_VARIABLE + " to XLE's folder."
+                    : "No xle program in " + folder + "/bin or on LiGER's PATH.");
+        }
+        if (!prolog) {
+            problems.add("SWI-Prolog (swipl) was not found: no meaning constructors from grammars without .glue.");
+        }
+        LigerHealth health = new LigerHealth(xle, problems.isEmpty() ? null : String.join(" ", problems));
+        if (xle != null) {
+            health.needs.put("xle", xle);
+        }
+        health.needs.put("swipl", prolog);
+        health.status = problems.isEmpty() ? "ok" : "incomplete";
+        health.version = ServiceInfo.version();
         health.grammar = LoadedGrammar.path();
         health.grammarMessage = LoadedGrammar.message();
         return health;
+    }
+
+    /** Starts XLE, without a grammar, and says whether it runs. Takes a moment, so it is for a
+     *  button, not for polling; /health only looks for the program. */
+    @CrossOrigin
+    @PostMapping(value = "/check_xle", produces = "application/json")
+    public XLECheck.Result checkXle() {
+        return XLECheck.run();
     }
 
     /** An XLE parse asked for while no grammar is loaded: why there is none. */

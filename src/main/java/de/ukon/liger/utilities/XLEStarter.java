@@ -294,6 +294,12 @@ public class XLEStarter {
                 + "xle -noTk -e \"catch {source {" + scriptPath(tclFile) + "}} message; puts \\$message; exit\"\n");
     }
 
+    /** The script that starts XLE without a grammar and has it print {@code word}. */
+    public static Path writeCheckScript(Path workDir, String word) throws IOException {
+        return writeScript(workDir.resolve("xle-check.sh"), scriptHeader()
+                + "xle -noTk -e \"puts " + word + "; exit\"\n");
+    }
+
     /** {@code text} as one Tcl word. Non-ASCII characters are escaped, so they do not depend on
      *  the encoding Tcl reads the script in. */
     static String tclQuote(String text) {
