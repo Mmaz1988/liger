@@ -140,7 +140,7 @@ public class XLEStarter {
         if (xlePath == null) {  // an xle on the PATH that sets itself up, or none
             return sb.append("\n").toString();
         }
-        sb.append("export XLEPATH=").append(xlePath).append("\n");
+        sb.append("export XLEPATH=\"").append(xlePath).append("\"\n");
         sb.append("export PATH=${XLEPATH}/bin:$PATH\n");
         sb.append("export DYLD_LIBRARY_PATH=$XLEPATH/lib:$XLEPATH/bin/sp-3.12.7\n");
         sb.append("export LD_LIBRARY_PATH=${XLEPATH}/lib\n");
@@ -186,7 +186,7 @@ public class XLEStarter {
     /** The script that unpacks {@code fsPath}'s packed f-structures, written into {@code workDir}:
      *  one per parse, so concurrent parses do not overwrite each other's script. */
     public static Path writeUnpackScript(Path workDir, String fsPath, String noOfSolutions) throws IOException {
-        String command = "xle -noTk -e \"unpack-prolog-graph " + fsPath + " " + noOfSolutions + "; exit\"";
+        String command = "xle -noTk -e \"unpack-prolog-graph {" + fsPath + "} " + noOfSolutions + "; exit\"";
         Path file = writeScript(workDir.resolve("xle-unpack.sh"), scriptHeader() + command);
         LOGGER.debug("Generated xle-unpack.sh at " + file);
         return file;
@@ -244,7 +244,9 @@ public class XLEStarter {
                 .append("set timeout 5\n")
                 .append("create-parser {").append(grammar).append("}\n")
                 .append("parse-testfile {").append(scriptPath(workDir.resolve("testfile.lfg")))
-                .append("} -outputPrefix {").append(scriptPath(output.resolve("sentence"))).append("}\n");
+                // Two pairs of braces: parse-testfile evaluates the prefix once more, which a space
+                // in it (".../Application Support/...") would break.
+                .append("} -outputPrefix {{").append(scriptPath(output.resolve("sentence"))).append("}}\n");
         if (printSolutions) {
             tcl.append("set count [optimal-count [count_solutions $defaultparser]]\n")
                     .append("set countFile [open {").append(scriptPath(output.resolve(SOLUTION_COUNT_FILE)))
@@ -258,7 +260,9 @@ public class XLEStarter {
         }
         Path tclFile = workDir.resolve("parse.tcl");
         Files.writeString(tclFile, tcl.toString());
-        String command = "xle -noTk -e \"source {" + scriptPath(tclFile) + "}; exit\"\n";
+        // catch: after a Tcl error XLE would otherwise skip the exit and wait for input.
+        String command = "xle -noTk -e \"if {[catch {source {" + scriptPath(tclFile)
+                + "}} message]} {puts \\$message; exit 1}; exit\"\n";
         Path file = writeScript(workDir.resolve("xlebash.sh"), scriptHeader() + command);
         LOGGER.debug("Generated xlebash.sh at " + file);
         return file;
