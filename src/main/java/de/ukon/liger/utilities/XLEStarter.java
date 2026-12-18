@@ -20,8 +20,9 @@ public class XLEStarter {
 
     ;
 
-    /** Names XLE's folder (the one with bin/xle) when it is in none of the {@link #USUAL_FOLDERS}. */
+    /** Names XLE's folder (the one with bin/xle, or with xle and xle.tcl, as the Mac build has it) when it is in none of the {@link #USUAL_FOLDERS}. */
     public static final String XLE_FOLDER_VARIABLE = "XLEPATH";
+    private static final String XLE_TCL = "xle.tcl";
     private static final List<String> USUAL_FOLDERS = List.of("/Applications/xle", "/xle", "/opt/xle", "/usr/local/xle");
 
     /** XLE's folder on this machine; null when none was found (see {@link #findFolder}). */
@@ -91,7 +92,11 @@ public class XLEStarter {
         }
         try {
             Path bin = xle.toRealPath().getParent();
-            return bin.endsWith("bin") ? bin.getParent().toString() : null;
+            if (bin.endsWith("bin")) {
+                return bin.getParent().toString();
+            }
+            // The Mac build keeps the program beside its Tcl files, without bin/.
+            return Files.isRegularFile(bin.resolve(XLE_TCL)) ? bin.toString() : null;
         } catch (IOException e) {
             return null;
         }
@@ -104,11 +109,15 @@ public class XLEStarter {
 
 
     /** The XLE program the scripts would run, or null when there is none: in {@code folder}/bin
-     *  first, then on {@code searchPath}, as {@link #scriptHeader()} sets PATH. Not started. */
+     *  first, or in {@code folder} itself when xle.tcl is there too (the Mac build), then on
+     *  {@code searchPath}, as {@link #scriptHeader()} sets PATH. Not started. */
     static Path findXle(String folder, String searchPath) {
         List<String> folders = new ArrayList<>();
         if (folder != null && !folder.isBlank()) {
             folders.add(folder + "/bin");
+            if (Files.isRegularFile(Paths.get(folder, XLE_TCL))) {
+                folders.add(folder);
+            }
         }
         if (searchPath != null) {
             folders.addAll(List.of(searchPath.split(File.pathSeparator)));

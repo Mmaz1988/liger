@@ -56,6 +56,22 @@ class XLEFoundTest {
     }
 
     @Test
+    void theMacBuildKeepsTheProgramBesideItsTclFiles() throws IOException {
+        Path flat = program("mac");
+        Files.writeString(dir.resolve("mac/xle.tcl"), "");
+        assertEquals(flat, XLEStarter.findXle(dir.resolve("mac").toString(), null));
+        assertEquals(dir.resolve("mac").toString(),
+                XLEStarter.findFolder(null, List.of(dir.resolve("mac").toString()), null));
+        assertEquals(dir.resolve("mac").toRealPath().toString(),
+                XLEStarter.findFolder(null, List.of(), dir.resolve("mac").toString()));
+
+        // Without xle.tcl a program named xle is not taken for XLE's folder.
+        program("stray");
+        assertNull(XLEStarter.findXle(dir.resolve("stray").toString(), null));
+        assertNull(XLEStarter.findFolder(null, List.of(), dir.resolve("stray").toString()));
+    }
+
+    @Test
     void namesTheOperatingSystem() {
         assertEquals(XLEStarter.OS.MAC, XLEStarter.osOf("Mac OS X"));
         assertEquals(XLEStarter.OS.WINDOWS, XLEStarter.osOf("Windows 11"));
