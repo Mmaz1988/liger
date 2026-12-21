@@ -1,7 +1,5 @@
 package de.ukon.liger.test;
 
-import de.ukon.liger.analysis.QueryParser.QueryTemplate;
-import de.ukon.liger.analysis.RuleParser.Rule;
 import de.ukon.liger.analysis.RuleParser.RuleParser;
 import de.ukon.liger.analysis.config.ConfigTree;
 import de.ukon.liger.analysis.config.LigerConfig;
@@ -16,10 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -302,45 +297,20 @@ public class LigerConfigLoaderTest {
     }
 
     /**
-     * The pragmatics rules used to be one string in the client (APP_DEFAULTS.graphInspector.rulesText),
-     * kept here as legacy_pragmatics_rules.txt. Split into files and chained by the lfgxdrt grammar's
-     * config, they must parse to the same rules, in the same order, with the same templates and
-     * hierarchies.
+     * The lfgxdrt grammar's pragmatics stage, split into files and chained by its config, parses as a
+     * whole, and the per-file counts the workspace shows add up to the stage's rules. (It used to be
+     * compared with a frozen copy of the client's former rule string; the grammar has outgrown that.)
      */
     @Test
-    void theLfgxdrtConfigsPragmaticsMatchTheFormerHardcodedRules() throws IOException {
+    void theLfgxdrtConfigsPragmaticsParseAndTheirFileCountsAddUp() throws IOException {
         Path lfgxdrtConfig = Paths.get("grammars", "dev", "lfgxdrt_inference_grammar", "liger", "lfgxdrt.liger.yaml");
         Assumptions.assumeTrue(Files.exists(lfgxdrtConfig), "needs grammars/ from xleplusglue");
 
-        String legacy = Files.readString(Paths.get("src", "test", "resources", "rules", "legacy_pragmatics_rules.txt"));
-        String assembled = LigerConfigLoader.assemble(LigerConfigLoader.load(lfgxdrtConfig).pragmatics());
+        var pragmatics = LigerConfigLoader.load(lfgxdrtConfig).pragmatics();
+        RuleParser parsed = new RuleParser(LigerConfigLoader.assemble(pragmatics));
 
-        RuleParser before = new RuleParser(legacy);
-        RuleParser after = new RuleParser(assembled);
-
-        assertEquals(13, before.getRules().size());
-        // The per-file counts the workspace shows add up to the stage's rules.
-        assertEquals(13, LigerConfigLoader.ruleCounts(LigerConfigLoader.load(lfgxdrtConfig).pragmatics())
-                .stream().mapToInt(Integer::intValue).sum());
-        assertEquals(ruleStrings(before), ruleStrings(after));
-        assertEquals(templates(before), templates(after));
-        assertEquals(before.getHierarchyRegistry().getHierarchies(), after.getHierarchyRegistry().getHierarchies());
-        assertEquals(before.getReplace(), after.getReplace());
-    }
-
-    private static List<String> ruleStrings(RuleParser parser) {
-        List<String> out = new ArrayList<>();
-        for (Rule rule : parser.getRules()) {
-            out.add(rule.toString().replaceAll("\\s+", " ").strip());
-        }
-        return out;
-    }
-
-    private static Map<String, String> templates(RuleParser parser) {
-        Map<String, String> out = new TreeMap<>();
-        for (Map.Entry<String, QueryTemplate> e : parser.getTemplateRegistry().getTemplates().entrySet()) {
-            out.put(e.getKey(), e.getValue().getParameters() + " " + e.getValue().getAlternatives());
-        }
-        return out;
+        assertFalse(parsed.getRules().isEmpty());
+        assertEquals(parsed.getRules().size(),
+                LigerConfigLoader.ruleCounts(pragmatics).stream().mapToInt(Integer::intValue).sum());
     }
 }
