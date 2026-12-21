@@ -68,4 +68,39 @@ class SequenceGraphAssemblerTest {
         assertEquals(2, subjConstraints.size());
         assertNotEquals(subjConstraints.get(0).getFsNode(), subjConstraints.get(1).getFsNode());
     }
+
+    /** A UD word "6082" (found 2026-12-12 in "The PC-6082 ..."): its TEXT and LEMMA are data, not node ids,
+     *  and must reach the assembled graph unchanged, in the first part and in a later one. */
+    @Test
+    void numbersThatAreDataAreNotRebased() {
+        List<LinguisticStructure> parts = new ArrayList<>();
+        for (String id : List.of("s1", "s2")) {
+            List<GraphConstraint> constraints = new ArrayList<>();
+            constraints.add(new GraphConstraint(new LinkedHashSet<>(), "w0", "root", "w2", "w", true));
+            constraints.add(new GraphConstraint(new LinkedHashSet<>(), "w2", "nmod", "w3", "w", false));
+            constraints.add(new GraphConstraint(new LinkedHashSet<>(), "w3", "TEXT", "6082", "w", false));
+            constraints.add(new GraphConstraint(new LinkedHashSet<>(), "w3", "LEMMA", "6082", "w", false));
+            constraints.add(new GraphConstraint(new LinkedHashSet<>(), "w3", "NUM", "12", "w", false));
+            constraints.add(new GraphConstraint(new LinkedHashSet<>(), "w2", "TEXT", "PC-6082", "w", false));
+            parts.add(new LinguisticStructure(id, "The PC-6082 is fast.", constraints, new ChoiceSpace()));
+        }
+
+        Fstructure merged = SequenceGraphAssembler.assemble(parts);
+
+        for (String relation : List.of("TEXT", "LEMMA", "NUM")) {
+            List<String> values = merged.constraints.stream()
+                    .filter(c -> relation.equals(c.getRelationLabel()))
+                    .map(c -> String.valueOf(c.getFsValue())).toList();
+            List<String> expected = switch (relation) {
+                case "TEXT" -> List.of("6082", "PC-6082", "6082", "PC-6082");
+                case "NUM" -> List.of("12", "12");
+                default -> List.of("6082", "6082");
+            };
+            assertEquals(expected.stream().sorted().toList(), values.stream().sorted().toList(), relation);
+        }
+        // The words themselves are still two different nodes per part.
+        List<String> words = merged.constraints.stream()
+                .filter(c -> "LEMMA".equals(c.getRelationLabel())).map(GraphConstraint::getFsNode).toList();
+        assertNotEquals(words.get(0), words.get(1));
+    }
 }

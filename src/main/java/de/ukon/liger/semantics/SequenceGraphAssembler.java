@@ -5,6 +5,7 @@ import de.ukon.liger.packing.ChoiceNode;
 import de.ukon.liger.packing.ChoiceVar;
 import de.ukon.liger.syntax.GraphConstraint;
 import de.ukon.liger.syntax.LinguisticStructure;
+import de.ukon.liger.syntax.NodeIdPolicy;
 import de.ukon.liger.syntax.xle.Fstructure;
 import de.ukon.liger.utilities.HelperMethods;
 
@@ -24,7 +25,10 @@ import java.util.stream.Collectors;
 /** Builds a sequence graph without extracting semantics from its constituents first. */
 public final class SequenceGraphAssembler {
 
-    private static final Pattern NUMERIC_ID = Pattern.compile("(.+?)(\\d+)");
+    // A node id: a prefix that ends in a non-digit (f, w, s2_f, or none for a legacy numeric id) and
+    // all the digits after it. Splitting lazily took "6082" for prefix "6" and number "082".
+    private static final Pattern NUMERIC_ID = Pattern.compile("(.*\\D)?(\\d+)");
+    private static final NodeIdPolicy TYPED_NODE_IDS = NodeIdPolicy.legacyCompatibleDefaults();
     private static final Pattern SYN_ID = Pattern.compile("i(\\d+)");
     private static final Pattern TOKEN_OFFSET = Pattern.compile("int\\((\\d+)\\)");
 
@@ -226,16 +230,24 @@ public final class SequenceGraphAssembler {
             if (node != null) {
                 localNodeIds.add(node);
             }
+        }
+        // A value is a node when it is a typed node id (f3, w2) or a node of this structure. A plain
+        // number that is no node here is data -- a word's TEXT "6082", a NUM "12" -- and stays as it is.
+        Set<String> nodes = Set.copyOf(localNodeIds);
+        for (GraphConstraint constraint : source) {
             Object value = constraint.getFsValue();
-            if (HelperMethods.isNodeReference(value)) {
-                localNodeIds.add(String.valueOf(value));
+            if (value == null) {
+                continue;
+            }
+            String text = String.valueOf(value);
+            if (nodes.contains(text) || (HelperMethods.isNodeReference(text) && !TYPED_NODE_IDS.isLegacyNumericId(text))) {
+                localNodeIds.add(text);
             }
         }
         Map<String, Integer> localMax = new HashMap<>();
         Map<String, Integer> localMin = new HashMap<>();
-        for (GraphConstraint constraint : source) {
-            recordNumericId(constraint.getFsNode(), localMin, localMax);
-            recordNumericId(String.valueOf(constraint.getFsValue()), localMin, localMax);
+        for (String id : localNodeIds) {
+            recordNumericId(id, localMin, localMax);
         }
         Map<String, Integer> applied = new HashMap<>();
         for (String namespace : localMax.keySet()) {
@@ -294,8 +306,8 @@ public final class SequenceGraphAssembler {
         Matcher matcher = NUMERIC_ID.matcher(value);
         if (matcher.matches()) {
             int numericId = Integer.parseInt(matcher.group(2));
-            minValues.merge(matcher.group(1), numericId, Math::min);
-            maxValues.merge(matcher.group(1), numericId, Math::max);
+            minValues.merge(prefix(matcher), numericId, Math::min);
+            maxValues.merge(prefix(matcher), numericId, Math::max);
         }
     }
 
@@ -307,8 +319,12 @@ public final class SequenceGraphAssembler {
         if (!matcher.matches()) {
             return value;
         }
-        int offset = offsets.getOrDefault(matcher.group(1), 0);
-        return matcher.group(1) + (Integer.parseInt(matcher.group(2)) + offset);
+        int offset = offsets.getOrDefault(prefix(matcher), 0);
+        return prefix(matcher) + (Integer.parseInt(matcher.group(2)) + offset);
+    }
+
+    private static String prefix(Matcher matcher) {
+        return matcher.group(1) == null ? "" : matcher.group(1);
     }
 
     private static int maxIndexedId(List<GraphConstraint> constraints) {
